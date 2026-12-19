@@ -1,8 +1,7 @@
 {
   "chainId": 31337,
   "network": "localhost",
-  "usdcAddress": "0x0165878a594ca255338adfa4d48449f69242eb8f",
-  "tikAddress": "0xa513e6e4b8f2a923d98304ec87f64353c4d5c853",
+  "tikAddress": "0x0dcd1bf9a1b36ce34237eeafef220932846bcd82",
   "deployer": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
-  "deployedAt": "2026-12-19T11:06:03.199Z"
+  "deployedAt": "2026-12-19T11:29:35.631Z"
 }

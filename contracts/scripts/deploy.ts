@@ -11,16 +11,12 @@ async function main() {
   console.log(`Deploying TIK to ${network} (chainId: ${chainId})`);
   console.log(`Deployer: ${deployer.account.address}`);
 
-  const usdc = await hre.viem.deployContract("MockUSDC");
-  console.log(`MockUSDC deployed at: ${usdc.address}`);
-
   const tik = await hre.viem.deployContract("Tik");
   console.log(`Tik deployed at:  ${tik.address}`);
 
   const deployment = {
     chainId,
     network,
-    usdcAddress: usdc.address,
     tikAddress: tik.address,
     deployer: deployer.account.address,
     deployedAt: new Date().toISOString(),
@@ -32,7 +28,6 @@ async function main() {
   console.log(`Wrote deployment manifest -> ${outPath}`);
 
   if (chainId === 10143) {
-    console.log(`MonadVision MockUSDC: https://testnet.monadvision.com/address/${usdc.address}`);
     console.log(`MonadVision Tik:  https://testnet.monadvision.com/address/${tik.address}`);
   }
 }

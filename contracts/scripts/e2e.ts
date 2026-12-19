@@ -1,6 +1,6 @@
 import hre from "hardhat";
 import { createHash } from "node:crypto";
-import { formatUnits, stringToHex, type Hex } from "viem";
+import { formatEther, parseEther, stringToHex, type Hex } from "viem";
 import { time } from "@nomicfoundation/hardhat-toolbox-viem/network-helpers";
 
 function sha256Hex(hexData: Hex): Hex {
@@ -18,15 +18,12 @@ async function main() {
     throw new Error("E2E script requires at least 6 signer accounts (use hardhat/localhost network).");
   }
 
-  console.log(`\n=== TIK Monad E2E (chainId: ${chainId}) ===`);
-  const usdc = await hre.viem.deployContract("MockUSDC");
+  console.log(`\n=== TIK Monad E2E (Native MON, chainId: ${chainId}) ===`);
   const tik = await hre.viem.deployContract("Tik");
-  console.log(`MockUSDC: ${usdc.address}`);
-  console.log(`Tik:  ${tik.address}`);
+  console.log(`Tik: ${tik.address}`);
 
-  const total = 20_000_000n; // 20 USDC
-  await usdc.write.faucet([client.account.address, total]);
-  console.log(`1) Employer topped up: ${formatUnits(total, 6)} USDC`);
+  const total = parseEther("2"); // 2 MON
+  console.log(`1) Employer balance: ${formatEther(await publicClient.getBalance({ address: client.account.address }))} MON`);
 
   const latest = await publicClient.getBlock();
   const workStart = latest.timestamp;
@@ -38,7 +35,6 @@ async function main() {
       {
         client: client.account.address,
         arbiter: arbiter.account.address,
-        token: usdc.address,
         totalAmount: total,
         shares: [
           { account: contractor.account.address, shareBps: 4000 },
@@ -60,10 +56,9 @@ async function main() {
   console.log(`2) Job #${jobId} created · isolated JobEscrow: ${job.escrow}`);
 
   // Anti-fraud check
-  await usdc.write.approve([job.escrow, total], { account: client.account });
   let blocked = false;
   try {
-    await tik.write.deposit([jobId], { account: client.account });
+    await tik.write.deposit([jobId], { account: client.account, value: total });
   } catch {
     blocked = true;
   }
@@ -72,9 +67,13 @@ async function main() {
 
   await tik.write.acceptJob([jobId], { account: w1.account });
   await tik.write.acceptJob([jobId], { account: w2.account });
-  await tik.write.deposit([jobId], { account: client.account });
-  console.log(`4) Workers accepted · escrow funded (${formatUnits(await usdc.read.balanceOf([job.escrow]), 6)} USDC)`);
-  console.log(`   Tik balance = ${formatUnits(await usdc.read.balanceOf([tik.address]), 6)} USDC (zero custody)`);
+  await tik.write.deposit([jobId], { account: client.account, value: total });
+  console.log(
+    `4) Workers accepted · escrow funded (${formatEther(await publicClient.getBalance({ address: job.escrow }))} MON)`,
+  );
+  console.log(
+    `   Tik balance = ${formatEther(await publicClient.getBalance({ address: tik.address }))} MON (zero custody)`,
+  );
 
   const w1Code1 = stringToHex("K7M2QX9F4B3T");
   const w1Qr = stringToHex("a".repeat(64));
@@ -90,31 +89,37 @@ async function main() {
   console.log(`5) Contractor set sha256 commitments`);
 
   // Code 1 (no payment)
-  await tik.write.checkIn([jobId, w1Code1], { account: w1.account });
-  const w1AfterCode1 = await usdc.read.balanceOf([w1.account.address]);
-  if (w1AfterCode1 !== 0n) throw new Error("Code 1 must not pay!");
-  console.log(`6) w1 Code 1 checkIn -> arrived=true, balance=${formatUnits(w1AfterCode1, 6)} USDC`);
+  const w1Before = await publicClient.getBalance({ address: w1.account.address });
+  const checkInHash = await tik.write.checkIn([jobId, w1Code1], { account: w1.account });
+  const checkInReceipt = await publicClient.waitForTransactionReceipt({ hash: checkInHash });
+  const w1AfterCode1 = await publicClient.getBalance({ address: w1.account.address });
+  const checkInGas = checkInReceipt.gasUsed * checkInReceipt.effectiveGasPrice;
+  if (w1Before - w1AfterCode1 !== checkInGas) throw new Error("Code 1 must not move MON!");
+  console.log(`6) w1 Code 1 checkIn -> arrived=true, payout=0 MON`);
 
-  // End-of-day QR (full share)
-  await tik.write.claim([jobId, w1Qr], { account: w1.account });
-  const w1AfterQr = await usdc.read.balanceOf([w1.account.address]);
-  console.log(`7) w1 end-of-day QR claim -> balance=${formatUnits(w1AfterQr, 6)} USDC (0% fee)`);
+  // End-of-day QR (full share: 0.6 MON)
+  const claimHash = await tik.write.claim([jobId, w1Qr], { account: w1.account });
+  const claimReceipt = await publicClient.waitForTransactionReceipt({ hash: claimHash });
+  const w1AfterQr = await publicClient.getBalance({ address: w1.account.address });
+  const claimGas = claimReceipt.gasUsed * claimReceipt.effectiveGasPrice;
+  const w1Gain = w1AfterQr - w1AfterCode1 + claimGas;
+  console.log(`7) w1 end-of-day QR claim -> +${formatEther(w1Gain)} MON (0% fee)`);
 
   // Deadline: w2 is a no-show -> disputed -> arbiter refunds client
   if (chainId === 31337) {
     await time.increaseTo(deadline);
   }
+  const contractorBefore = await publicClient.getBalance({ address: contractor.account.address });
   await tik.write.releaseAfterDeadline([jobId], { account: w1.account });
-  console.log(
-    `8) releaseAfterDeadline -> contractor=${formatUnits(await usdc.read.balanceOf([contractor.account.address]), 6)} USDC`,
-  );
+  const contractorAfter = await publicClient.getBalance({ address: contractor.account.address });
+  console.log(`8) releaseAfterDeadline -> contractor +${formatEther(contractorAfter - contractorBefore)} MON`);
 
   const escrow = await hre.viem.getContractAt("JobEscrow", job.escrow);
-  const clientBefore = await usdc.read.balanceOf([client.account.address]);
+  const clientBefore = await publicClient.getBalance({ address: client.account.address });
   await escrow.write.resolveDispute([2n, client.account.address], { account: arbiter.account });
-  const clientRefunded = (await usdc.read.balanceOf([client.account.address])) - clientBefore;
-  console.log(`9) Arbiter resolved w2 dispute -> client refunded +${formatUnits(clientRefunded, 6)} USDC`);
-  console.log(`   Final escrow balance = ${formatUnits(await usdc.read.balanceOf([job.escrow]), 6)} USDC\n`);
+  const clientRefunded = (await publicClient.getBalance({ address: client.account.address })) - clientBefore;
+  console.log(`9) Arbiter resolved w2 dispute -> client refunded +${formatEther(clientRefunded)} MON`);
+  console.log(`   Final escrow balance = ${formatEther(await publicClient.getBalance({ address: job.escrow }))} MON\n`);
 }
 
 main().catch((err) => {

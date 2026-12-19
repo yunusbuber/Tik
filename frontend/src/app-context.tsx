@@ -20,7 +20,7 @@ export interface AppState {
   prepareAll: () => Promise<void>;
   setupMsg: string | null;
   needsSetup: boolean;
-  tryPerUsdc: number;
+  tryPerMon: number;
   nameOf: (address: string) => string;
   lastTelemetry: Telemetry | null;
   jobsVersion: number;

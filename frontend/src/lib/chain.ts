@@ -5,7 +5,6 @@ import {
   defineChain,
   encodeFunctionData,
   formatEther,
-  formatUnits,
   http,
   parseEther,
   type Abi,
@@ -15,7 +14,6 @@ import {
   type TransactionReceipt,
 } from "viem";
 import { privateKeyToAccount, type PrivateKeyAccount } from "viem/accounts";
-import { MOCK_USDC_ABI } from "./abi.ts";
 import {
   CHAIN_ID,
   HARDHAT_CHAIN_ID,
@@ -24,8 +22,6 @@ import {
   NETWORK_NAME,
   RPC_URL,
   SPONSOR_KEY,
-  USDC_ADDRESS,
-  USDC_DECIMALS,
 } from "./config.ts";
 import { L } from "./i18n.ts";
 
@@ -48,7 +44,7 @@ export function getActiveChain(): Chain {
     return defineChain({
       id: HARDHAT_CHAIN_ID,
       name: "Hardhat Local",
-      nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 },
+      nativeCurrency: { name: "Monad", symbol: "MON", decimals: 18 },
       rpcUrls: { default: { http: [RPC_URL] } },
     });
   }
@@ -78,7 +74,11 @@ export function setTxTelemetryHandler(
 
 function getInjectedProvider(): { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> } | null {
   if (typeof window === "undefined") return null;
-  const eth = (window as unknown as { ethereum?: { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> } }).ethereum;
+  const eth = (
+    window as unknown as {
+      ethereum?: { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> };
+    }
+  ).ethereum;
   return eth ?? null;
 }
 
@@ -98,8 +98,8 @@ export async function ensureWalletChain() {
             chainId: hexChainId,
             chainName: NETWORK_NAME,
             nativeCurrency: {
-              name: IS_LOCAL ? "ETH" : "Monad",
-              symbol: IS_LOCAL ? "ETH" : "MON",
+              name: "Monad",
+              symbol: "MON",
               decimals: 18,
             },
             rpcUrls: [RPC_URL],
@@ -134,7 +134,7 @@ export async function connectEvmWallet(): Promise<Signer> {
  */
 export async function sendContractTx(
   signer: Signer,
-  params: { address: Address; abi: Abi; functionName: string; args?: readonly unknown[] },
+  params: { address: Address; abi: Abi; functionName: string; args?: readonly unknown[]; value?: bigint },
 ): Promise<TxResult> {
   const chain = getActiveChain();
   const data = encodeFunctionData({
@@ -153,6 +153,7 @@ export async function sendContractTx(
       abi: params.abi,
       functionName: params.functionName,
       args: params.args ?? [],
+      value: params.value,
     });
 
     const walletClient = createWalletClient({
@@ -165,6 +166,7 @@ export async function sendContractTx(
       account: signer.account,
       to: params.address,
       data,
+      value: params.value,
     });
     const signedRaw = await walletClient.signTransaction(prepared);
 
@@ -212,6 +214,7 @@ export async function sendContractTx(
     abi: params.abi,
     functionName: params.functionName,
     args: params.args ?? [],
+    value: params.value,
   });
 
   const walletClient = createWalletClient({
@@ -224,6 +227,85 @@ export async function sendContractTx(
     account: signer.address,
     to: params.address,
     data,
+    value: params.value,
+    chain,
+  });
+  const receipt = await publicClient.waitForTransactionReceipt({ hash });
+  const latencyMs = Math.round(performance.now() - t0);
+  if (receipt.status === "reverted") {
+    throw new Error(`Transaction reverted (${hash})`);
+  }
+  const result: TxResult = { hash, receipt, latencyMs, syncUsed: false };
+  lastSyncCallback?.(result);
+  return result;
+}
+
+/**
+ * Sends a native MON transfer (used for TRY off-ramp withdrawal demo).
+ */
+export async function sendNative(signer: Signer, to: Address, amountMon: string): Promise<TxResult> {
+  const chain = getActiveChain();
+  const value = parseEther(amountMon.trim() || "0");
+  const t0 = performance.now();
+
+  if (signer.kind === "demo" && signer.account) {
+    const walletClient = createWalletClient({
+      account: signer.account,
+      chain,
+      transport: http(RPC_URL),
+    });
+    const prepared = await walletClient.prepareTransactionRequest({
+      account: signer.account,
+      to,
+      value,
+    });
+    const signedRaw = await walletClient.signTransaction(prepared);
+
+    try {
+      const receipt = (await publicClient.request({
+        method: "eth_sendRawTransactionSync" as "eth_getTransactionReceipt",
+        params: [signedRaw] as unknown as [Hex],
+      })) as unknown as TransactionReceipt;
+
+      if (receipt && receipt.transactionHash) {
+        const latencyMs = Math.round(performance.now() - t0);
+        const result: TxResult = {
+          hash: receipt.transactionHash,
+          receipt,
+          latencyMs,
+          syncUsed: true,
+        };
+        lastSyncCallback?.(result);
+        return result;
+      }
+    } catch {
+      // Fallback to standard RPC
+    }
+
+    const hash = await publicClient.sendRawTransaction({ serializedTransaction: signedRaw });
+    const receipt = await publicClient.waitForTransactionReceipt({ hash });
+    const latencyMs = Math.round(performance.now() - t0);
+    if (receipt.status === "reverted") {
+      throw new Error(`Transaction reverted (${hash})`);
+    }
+    const result: TxResult = { hash, receipt, latencyMs, syncUsed: false };
+    lastSyncCallback?.(result);
+    return result;
+  }
+
+  const provider = getInjectedProvider();
+  if (!provider) throw new Error(L("Cüzdan bağlantısı bulunamadı", "Wallet provider not found"));
+  await ensureWalletChain();
+
+  const walletClient = createWalletClient({
+    account: signer.address,
+    chain,
+    transport: custom(provider),
+  });
+  const hash = await walletClient.sendTransaction({
+    account: signer.address,
+    to,
+    value,
     chain,
   });
   const receipt = await publicClient.waitForTransactionReceipt({ hash });
@@ -238,28 +320,14 @@ export async function sendContractTx(
 
 export interface Balances {
   mon: string;
-  usdc: string;
   rawMon: bigint;
-  rawUsdc: bigint;
 }
 
 export async function getBalances(address: Address): Promise<Balances> {
-  const [rawMon, rawUsdc] = await Promise.all([
-    publicClient.getBalance({ address }),
-    USDC_ADDRESS !== "0x0000000000000000000000000000000000000000"
-      ? (publicClient.readContract({
-          address: USDC_ADDRESS,
-          abi: MOCK_USDC_ABI,
-          functionName: "balanceOf",
-          args: [address],
-        }) as Promise<bigint>)
-      : Promise.resolve(0n),
-  ]);
+  const rawMon = await publicClient.getBalance({ address });
   return {
     mon: formatEther(rawMon),
-    usdc: formatUnits(rawUsdc, USDC_DECIMALS),
     rawMon,
-    rawUsdc,
   };
 }
 
@@ -267,8 +335,8 @@ export async function getBalances(address: Address): Promise<Balances> {
 const LOCAL_HARDHAT_FUNDER_KEY =
   "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80" as Hex;
 
-export async function sendGasTo(to: Address, amountEth: string, connectedWallet?: Signer | null): Promise<Hex | null> {
-  const value = parseEther(amountEth);
+export async function sendGasTo(to: Address, amountMon: string, connectedWallet?: Signer | null): Promise<Hex | null> {
+  const value = parseEther(amountMon);
   const chain = getActiveChain();
 
   // 1) Local Hardhat auto-fund or configured testnet sponsor key
@@ -282,7 +350,7 @@ export async function sendGasTo(to: Address, amountEth: string, connectedWallet?
     return hash;
   }
 
-  // 2) Connected MetaMask wallet funds demo accounts with tiny testnet MON
+  // 2) Connected MetaMask wallet funds demo accounts with testnet MON
   if (connectedWallet && connectedWallet.kind === "wallet") {
     const provider = getInjectedProvider();
     if (!provider) return null;

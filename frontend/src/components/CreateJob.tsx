@@ -9,6 +9,7 @@ import { allRoles, roleText } from "../lib/wallet.ts";
 import { AsyncButton, useToast } from "./ui.tsx";
 
 const COLORS = ["#7C63FF", "#10B981", "#0EA5E9", "#F59E0B", "#EC4899"];
+const MON_PRESETS = ["0.1", "0.5", "1", "5"];
 
 interface Row {
   who: string;
@@ -22,12 +23,12 @@ function toLocalInput(d: Date) {
 }
 
 export function CreateJob() {
-  const { signer, demo, wallet, nameOf, tryPerUsdc, bumpJobs, goTo } = useApp();
+  const { signer, demo, wallet, nameOf, tryPerMon, bumpJobs, goTo } = useApp();
   const toast = useToast();
 
   const [clientWho, setClientWho] = useState("client");
   const [clientCustom, setClientCustom] = useState("");
-  const [amount, setAmount] = useState("20");
+  const [amount, setAmount] = useState("1");
   const [rows, setRows] = useState<Row[]>([
     { who: "w1", custom: "", percent: "30" },
     { who: "w2", custom: "", percent: "30" },
@@ -85,7 +86,7 @@ export function CreateJob() {
       const { jobId, tx } = await createJob(signer, {
         client: clientAddr as Address,
         arbiter: arbiterAddr as Address,
-        totalUsdc: amount,
+        totalMon: amount,
         shares: stakeholders.map((s) => ({ account: s.address as Address, shareBps: Math.round(s.percent * 100) })),
         deadline: new Date(deadline),
         workStart: new Date(workStart),
@@ -114,10 +115,22 @@ export function CreateJob() {
       <section className="card form-card stack-lg">
         <div className="two-col">
           <label className="field">
-            {L("Toplam Tutar (USDC)", "Total Amount (USDC)")}
+            {L("Toplam Tutar (MON)", "Total Amount (MON)")}
             <input className="input-big tabular" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value.replace(",", "."))} />
+            <div className="row" style={{ gap: 6 }}>
+              {MON_PRESETS.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  className={`preset-pill ${amount === v ? "active" : ""}`}
+                  onClick={() => setAmount(v)}
+                >
+                  {v} MON
+                </button>
+              ))}
+            </div>
             <span className="small muted">
-              ≈ ₺{(Number(amount || 0) * tryPerUsdc).toLocaleString(locale(), { maximumFractionDigits: 0 })} · {L("%0 komisyon", "0% fee")}
+              ≈ ₺{(Number(amount || 0) * tryPerMon).toLocaleString(locale(), { maximumFractionDigits: 0 })} · {L("%0 komisyon", "0% fee")}
             </span>
           </label>
 
@@ -162,7 +175,7 @@ export function CreateJob() {
                 <input inputMode="decimal" value={contractorPct} onChange={(e) => setContractorPct(e.target.value.replace(",", "."))} />
                 <span>%</span>
               </div>
-              <span className="stake-val tabular muted small">{((Number(amount) * Number(contractorPct)) / 100 || 0).toFixed(2)} USDC</span>
+              <span className="stake-val tabular muted small">{((Number(amount) * Number(contractorPct)) / 100 || 0).toFixed(2)} MON</span>
             </div>
 
             {rows.map((r, i) => (

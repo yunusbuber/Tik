@@ -1,8 +1,8 @@
-import { formatUnits, parseUnits, type Address, type Hex } from "viem";
-import { TIK_ABI, JOB_ESCROW_ABI, MOCK_USDC_ABI } from "./abi.ts";
+import { formatEther, parseEther, type Address, type Hex } from "viem";
+import { JOB_ESCROW_ABI, TIK_ABI } from "./abi.ts";
 import { publicClient, sendContractTx, type Signer, type TxResult } from "./chain.ts";
 import { codeHexBytes } from "./codes.ts";
-import { CONTRACT_ADDRESS, IS_DEPLOYED, PRESENCE_WINDOW_SECS, USDC_ADDRESS, USDC_DECIMALS } from "./config.ts";
+import { CONTRACT_ADDRESS, IS_DEPLOYED, PRESENCE_WINDOW_SECS } from "./config.ts";
 import { L } from "./i18n.ts";
 
 export const JobStatus = {
@@ -53,7 +53,6 @@ export interface Alert {
 export interface JobTerms {
   client: Address;
   arbiter: Address;
-  token: Address;
   totalAmount: bigint;
   deadline: bigint;
   workStart: bigint;
@@ -92,7 +91,7 @@ const ERRORS: Record<string, [string, string]> = {
   NotAllAccepted: ["Tüm çalışanlar henüz payını onaylamadı", "Not every worker has accepted their share yet"],
   Unauthorized: ["Bu işlem için yetkin yok", "Not authorized for this action"],
   InvalidStatus: ["Bu işlem işin mevcut durumunda yapılamaz", "Not allowed in the job's current state"],
-  InvalidAmount: ["Tutar sıfırdan büyük olmalı", "Amount must be greater than zero"],
+  InvalidAmount: ["Tutar eşleşmiyor veya sıfırdan büyük olmalı", "Amount mismatch or must be greater than zero"],
   NotStakeholder: ["Bu adres bu işte paydaş değil", "This address is not a stakeholder in this job"],
   DuplicateStakeholder: ["Aynı adres iki kez eklenmiş", "Duplicate stakeholder address"],
   InvalidDeadline: ["Son tarih gelecekte olmalı", "Deadline must be in the future"],
@@ -123,16 +122,16 @@ export function friendlyError(e: unknown): string {
   }
   if (/rejected|denied|User rejected/i.test(msg)) return L("İşlem cüzdanda reddedildi", "Transaction was rejected");
   if (/insufficient funds|gas/i.test(msg))
-    return L("Gas için yeterli MON yok (testnet faucet kullan)", "Insufficient MON for gas (use testnet faucet)");
+    return L("Yeterli MON bakiyesi yok (TRY ⇄ MON sekmesinden veya faucet'ten yükle)", "Insufficient MON balance (top up via TRY ⇄ MON or faucet)");
   if (/geolocation/i.test(msg)) return L("Konum izni verilmedi", "Location permission was denied");
   return msg.length > 220 ? msg.slice(0, 220) + "…" : msg;
 }
 
 export const toE6 = (deg: number) => Math.round(deg * 1e6);
 export const fromE6 = (v: number) => v / 1e6;
-export const toUnits = (amount: string): bigint => parseUnits(amount.trim() || "0", USDC_DECIMALS);
+export const toUnits = (amount: string): bigint => parseEther(amount.trim() || "0");
 export const fromUnits = (v: bigint, digits = 2): string => {
-  const raw = formatUnits(v, USDC_DECIMALS);
+  const raw = formatEther(v);
   const [w, f = ""] = raw.split(".");
   return digits === 0 ? w : `${w}.${(f + "0".repeat(digits)).slice(0, digits)}`;
 };
@@ -174,7 +173,7 @@ export async function createJob(
   p: {
     client: Address;
     arbiter: Address;
-    totalUsdc: string;
+    totalMon: string;
     shares: { account: Address; shareBps: number }[];
     deadline: Date;
     workStart: Date;
@@ -185,8 +184,7 @@ export async function createJob(
   const terms = {
     client: p.client,
     arbiter: p.arbiter,
-    token: USDC_ADDRESS,
-    totalAmount: toUnits(p.totalUsdc),
+    totalAmount: toUnits(p.totalMon),
     shares: p.shares,
     deadline: BigInt(Math.floor(p.deadline.getTime() / 1000)),
     workStart: BigInt(Math.floor(p.workStart.getTime() / 1000)),
@@ -213,27 +211,12 @@ export const acceptJob = (signer: Signer, jobId: bigint) =>
   sendContractTx(signer, { address: CONTRACT_ADDRESS, abi: TIK_ABI, functionName: "acceptJob", args: [jobId] });
 
 export async function depositJob(signer: Signer, job: Job): Promise<TxResult> {
-  const allowance = (await publicClient.readContract({
-    address: USDC_ADDRESS,
-    abi: MOCK_USDC_ABI,
-    functionName: "allowance",
-    args: [signer.address, job.escrow],
-  })) as bigint;
-
-  if (allowance < job.terms.totalAmount) {
-    await sendContractTx(signer, {
-      address: USDC_ADDRESS,
-      abi: MOCK_USDC_ABI,
-      functionName: "approve",
-      args: [job.escrow, job.terms.totalAmount],
-    });
-  }
-
   return sendContractTx(signer, {
     address: CONTRACT_ADDRESS,
     abi: TIK_ABI,
     functionName: "deposit",
     args: [job.id],
+    value: job.terms.totalAmount,
   });
 }
 
@@ -331,20 +314,4 @@ export const resolveDisputeToClient = (signer: Signer, job: Job, milestoneIndex:
     abi: JOB_ESCROW_ABI,
     functionName: "resolveDispute",
     args: [BigInt(milestoneIndex), job.terms.client],
-  });
-
-export const faucetUsdc = (signer: Signer, to: Address, amountUsdc: string) =>
-  sendContractTx(signer, {
-    address: USDC_ADDRESS,
-    abi: MOCK_USDC_ABI,
-    functionName: "faucet",
-    args: [to, toUnits(amountUsdc)],
-  });
-
-export const burnUsdc = (signer: Signer, amountUsdc: string) =>
-  sendContractTx(signer, {
-    address: USDC_ADDRESS,
-    abi: MOCK_USDC_ABI,
-    functionName: "burn",
-    args: [toUnits(amountUsdc)],
   });

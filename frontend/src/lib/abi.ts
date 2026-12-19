@@ -1,63 +1,3 @@
-export const MOCK_USDC_ABI = [
-  { type: "function", name: "name", inputs: [], outputs: [{ type: "string" }], stateMutability: "view" },
-  { type: "function", name: "symbol", inputs: [], outputs: [{ type: "string" }], stateMutability: "view" },
-  { type: "function", name: "decimals", inputs: [], outputs: [{ type: "uint8" }], stateMutability: "view" },
-  {
-    type: "function",
-    name: "balanceOf",
-    inputs: [{ name: "account", type: "address" }],
-    outputs: [{ type: "uint256" }],
-    stateMutability: "view",
-  },
-  {
-    type: "function",
-    name: "allowance",
-    inputs: [
-      { name: "owner", type: "address" },
-      { name: "spender", type: "address" },
-    ],
-    outputs: [{ type: "uint256" }],
-    stateMutability: "view",
-  },
-  {
-    type: "function",
-    name: "approve",
-    inputs: [
-      { name: "spender", type: "address" },
-      { name: "value", type: "uint256" },
-    ],
-    outputs: [{ type: "bool" }],
-    stateMutability: "nonpayable",
-  },
-  {
-    type: "function",
-    name: "transfer",
-    inputs: [
-      { name: "to", type: "address" },
-      { name: "value", type: "uint256" },
-    ],
-    outputs: [{ type: "bool" }],
-    stateMutability: "nonpayable",
-  },
-  {
-    type: "function",
-    name: "faucet",
-    inputs: [
-      { name: "to", type: "address" },
-      { name: "amount", type: "uint256" },
-    ],
-    outputs: [],
-    stateMutability: "nonpayable",
-  },
-  {
-    type: "function",
-    name: "burn",
-    inputs: [{ name: "amount", type: "uint256" }],
-    outputs: [],
-    stateMutability: "nonpayable",
-  },
-] as const;
-
 export const JOB_ESCROW_ABI = [
   { type: "function", name: "client", inputs: [], outputs: [{ type: "address" }], stateMutability: "view" },
   { type: "function", name: "arbiter", inputs: [], outputs: [{ type: "address" }], stateMutability: "view" },
@@ -100,6 +40,7 @@ export const JOB_ESCROW_ABI = [
   { type: "error", name: "AlreadySettled", inputs: [] },
   { type: "error", name: "NotDisputed", inputs: [] },
   { type: "error", name: "InvalidRecipient", inputs: [] },
+  { type: "error", name: "InvalidAmount", inputs: [] },
   { type: "error", name: "TransferFailed", inputs: [] },
 ] as const;
 
@@ -138,7 +79,6 @@ export const TIK_ABI = [
             components: [
               { name: "client", type: "address" },
               { name: "arbiter", type: "address" },
-              { name: "token", type: "address" },
               { name: "totalAmount", type: "uint96" },
               { name: "deadline", type: "uint64" },
               { name: "workStart", type: "uint64" },
@@ -199,7 +139,6 @@ export const TIK_ABI = [
         components: [
           { name: "client", type: "address" },
           { name: "arbiter", type: "address" },
-          { name: "token", type: "address" },
           { name: "totalAmount", type: "uint96" },
           {
             name: "shares",
@@ -233,7 +172,7 @@ export const TIK_ABI = [
     name: "deposit",
     inputs: [{ name: "jobId", type: "uint256" }],
     outputs: [],
-    stateMutability: "nonpayable",
+    stateMutability: "payable",
   },
   {
     type: "function",

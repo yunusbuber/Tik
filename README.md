@@ -6,7 +6,7 @@ Built for **Monad Blitz Kayseri 2026** (Monad Testnet · Chain ID `10143` · `ht
 
 > **Prior Work Disclosure (Gate #1):**
 > The core gig-escrow concept and Code 1 / Code 2 / End-of-Day QR rules originated from our earlier hackathon prototype [`altunbaymirac/Ek-isler-stellar-hackathon`](https://github.com/altunbaymirac/Ek-isler-stellar-hackathon).
-> **Built fresh at Monad Blitz Kayseri:** Full EVM architecture rewrite in Solidity (`Tik.sol`, `JobEscrow.sol`, `MockUSDC.sol`), isolated per-job escrow factory for parallel execution, atomic single-transaction settlement, MIP-8 friendly struct packing, `eth_sendRawTransactionSync` synchronous receipt telemetry, simplified on-chain TRY ⇄ USDC ramp (`faucet`/`burn`), Hardhat test suite + E2E script, and a clean 10-second Phantom-inspired **TIK** UI.
+> **Built fresh at Monad Blitz Kayseri:** Full EVM architecture rewrite in Solidity (`Tik.sol`, `JobEscrow.sol`) with 100% native **`MON`** payments via `msg.value` (no ERC-20 wrapper or approve step), isolated per-job escrow factory for parallel execution, atomic single-transaction settlement, MIP-8 friendly struct packing, `eth_sendRawTransactionSync` synchronous receipt telemetry, simplified TRY ⇄ MON ramp, Hardhat test suite + E2E script, and a clean 10-second Phantom-inspired **TIK** UI.
 
 ---
 

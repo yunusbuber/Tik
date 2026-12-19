@@ -121,7 +121,7 @@ async function askFieldPermissions() {
 }
 
 export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<void> }) {
-  const { signer, nameOf, tryPerUsdc, balances, goTo } = useApp();
+  const { signer, nameOf, tryPerMon, balances, goTo } = useApp();
   const run = useRun(onChange);
   const activity = useActivity(job);
   const t = job.terms;
@@ -146,8 +146,8 @@ export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<v
           ? 3
           : 4;
 
-  const clientUsdc = isClient && balances ? Number(balances.usdc) : null;
-  const insufficient = clientUsdc !== null && clientUsdc < Number(fromUnits(t.totalAmount, 6));
+  const clientMon = isClient && balances ? Number(balances.mon) : null;
+  const insufficient = clientMon !== null && clientMon < Number(fromUnits(t.totalAmount, 6));
   const escrowLink = explorerAddress(job.escrow);
   const tikLink = explorerAddress(CONTRACT_ADDRESS);
 
@@ -180,9 +180,9 @@ export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<v
             </span>
           </div>
           <div className="job-price tabular">
-            {total} <small>USDC</small>
+            {total} <small>MON</small>
             <span className="job-fiat">
-              ≈ ₺{(Number(total) * tryPerUsdc).toLocaleString(locale(), { maximumFractionDigits: 0 })}
+              ≈ ₺{(Number(total) * tryPerMon).toLocaleString(locale(), { maximumFractionDigits: 0 })}
             </span>
           </div>
         </div>
@@ -271,16 +271,16 @@ export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<v
             className="btn btn-pill btn-block"
             disabled={insufficient}
             onClick={() =>
-              run(L(`${total} USDC JobEscrow'a kilitlendi!`, `${total} USDC locked in JobEscrow!`), () =>
+              run(L(`${total} MON JobEscrow'a kilitlendi!`, `${total} MON locked in JobEscrow!`), () =>
                 depositJob(signer, job),
               )
             }
           >
-            <Lock size={15} /> {L(`${total} USDC'yi JobEscrow'a Kilitle`, `Lock ${total} USDC in JobEscrow`)}
+            <Lock size={15} /> {L(`${total} MON'u JobEscrow'a Kilitle`, `Lock ${total} MON in JobEscrow`)}
           </AsyncButton>
           {insufficient && (
             <button type="button" className="btn soft btn-pill sm" onClick={() => goTo("ramp")}>
-              {L("Bakiye yetersiz · TL → USDC yükle →", "Insufficient balance · Top up →")}
+              {L("Bakiye yetersiz · TRY ⇄ MON yükle →", "Insufficient balance · Top up →")}
             </button>
           )}
         </div>
@@ -328,7 +328,7 @@ export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<v
       {job.status === JobStatus.Completed && myStake && myStake.released && (
         <div className="soft-note ok">
           <Check size={15} />
-          <span>{L(`${fromUnits(myStake.paid)} USDC hesabında (%0 ücret).`, `${fromUnits(myStake.paid)} USDC received (0% fee).`)}</span>
+          <span>{L(`${fromUnits(myStake.paid)} MON hesabında (%0 ücret).`, `${fromUnits(myStake.paid)} MON received (0% fee).`)}</span>
           <div className="spacer" />
           <button type="button" className="btn soft sm btn-pill" onClick={() => goTo("ramp")}>
             {L("IBAN'a çek →", "Withdraw →")}
@@ -362,7 +362,7 @@ export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<v
                 {status.icon} {status.text}
               </span>
               <span className="stake-val tabular">
-                <b>{fromUnits(shareOf(job, s))}</b> <span className="muted small">USDC</span>
+                <b>{fromUnits(shareOf(job, s))}</b> <span className="muted small">MON</span>
                 <span className="muted small" style={{ marginLeft: 6 }}>%{s.shareBps / 100}</span>
               </span>
             </div>
@@ -449,7 +449,7 @@ export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<v
 
 function describeEvent(a: Activity, nameOf: (addr: string) => string): string {
   const who = a.worker ? nameOf(a.worker) : "";
-  const amount = typeof a.data.amount === "bigint" ? `${fromUnits(a.data.amount)} USDC` : "";
+  const amount = typeof a.data.amount === "bigint" ? `${fromUnits(a.data.amount)} MON` : "";
   switch (a.kind) {
     case "JobCreated":
       return L("İş oluşturuldu · JobEscrow açıldı", "Job created · JobEscrow deployed");
@@ -592,8 +592,8 @@ function ContractorPanel({ job, signer, run }: { job: Job; signer: Signer; run: 
                 </div>
                 <p className="small muted" style={{ textAlign: "center", margin: 0 }}>
                   {L(
-                    `Okutulunca ${fromUnits(shareOf(job, openItem.s))} USDC anında ödenir.`,
-                    `Scanning releases ${fromUnits(shareOf(job, openItem.s))} USDC instantly.`,
+                    `Okutulunca ${fromUnits(shareOf(job, openItem.s))} MON anında ödenir.`,
+                    `Scanning releases ${fromUnits(shareOf(job, openItem.s))} MON instantly.`,
                   )}
                 </p>
               </>
@@ -664,7 +664,7 @@ function WorkerPanel({ job, me, signer, run }: { job: Job; me: Stakeholder; sign
         <div className="stack" style={{ gap: 8 }}>
           {camSupport !== "ok" && <div className="soft-note warn small">{cameraMessage(camSupport)}</div>}
           <button type="button" className="btn btn-pill btn-block" onClick={() => setScanning(true)}>
-            <ScanLine size={16} /> {L(`Gün Sonu QR Okut · ${fromUnits(shareOf(job, me))} USDC Al`, `Scan QR · Claim ${fromUnits(shareOf(job, me))} USDC`)}
+            <ScanLine size={16} /> {L(`Gün Sonu QR Okut · ${fromUnits(shareOf(job, me))} MON Al`, `Scan QR · Claim ${fromUnits(shareOf(job, me))} MON`)}
           </button>
           {demoCodes && (
             <AsyncButton
@@ -805,7 +805,7 @@ function DisputePanel({ job, signer, run }: { job: Job; signer: Signer; run: Ret
       {open.map(({ m, index }) => (
         <div key={index} className="row" style={{ justifyContent: "space-between" }}>
           <span className="small">
-            <Gavel size={13} /> <b>{nameOf(m.receiver)}</b> · {fromUnits(m.amount)} USDC
+            <Gavel size={13} /> <b>{nameOf(m.receiver)}</b> · {fromUnits(m.amount)} MON
           </span>
           <AsyncButton
             className="btn sm btn-pill"

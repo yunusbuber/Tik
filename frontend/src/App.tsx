@@ -14,10 +14,10 @@ import {
   type Balances,
   type Signer,
 } from "./lib/chain.ts";
-import { CONTRACT_ADDRESS, explorerAddress, IS_DEPLOYED, IS_LOCAL } from "./lib/config.ts";
-import { faucetUsdc, friendlyError } from "./lib/contract.ts";
+import { CONTRACT_ADDRESS, explorerAddress, IS_LOCAL } from "./lib/config.ts";
+import { friendlyError } from "./lib/contract.ts";
 import { getLang, L, setLang, subscribeLang } from "./lib/i18n.ts";
-import { TRY_PER_USDC } from "./lib/ramp.ts";
+import { TRY_PER_MON } from "./lib/ramp.ts";
 import { allRoles, loadDemoSigners, roleText } from "./lib/wallet.ts";
 
 const LS_ACTIVE = "tik.monad.active";
@@ -91,14 +91,23 @@ function AppInner() {
   const prepareAll = useCallback(async () => {
     if (setupRunning.current) return;
     setupRunning.current = true;
-    const accounts = Object.values(demo);
+    const entries = Object.entries(demo);
     try {
       let fundedCount = 0;
-      for (const [i, s] of accounts.entries()) {
-        setSetupMsg(`${i + 1}/${accounts.length} · ${nameOf(s.address)}`);
+      for (const [i, [key, s]] of entries.entries()) {
+        setSetupMsg(`${i + 1}/${entries.length} · ${nameOf(s.address)}`);
         const bal = await getBalances(s.address);
-        if (bal.rawMon < 50_000_000_000_000_000n) {
-          const tx = await sendGasTo(s.address, "0.2", wallet);
+        const isClientRole = key === "client";
+        const minThreshold = isClientRole
+          ? IS_LOCAL
+            ? 2_000_000_000_000_000_000n
+            : 200_000_000_000_000_000n
+          : IS_LOCAL
+            ? 200_000_000_000_000_000n
+            : 50_000_000_000_000_000n;
+        const fundAmt = isClientRole ? (IS_LOCAL ? "10" : "0.5") : IS_LOCAL ? "1" : "0.1";
+        if (bal.rawMon < minThreshold) {
+          const tx = await sendGasTo(s.address, fundAmt, wallet);
           if (tx) fundedCount++;
         } else {
           fundedCount++;
@@ -108,22 +117,24 @@ function AppInner() {
         toast(
           "err",
           L(
-            "Gas göndermek için MetaMask bağla veya .env içine VITE_SPONSOR_KEY ekle.",
-            "Connect MetaMask (or set VITE_SPONSOR_KEY) to fund demo accounts.",
+            "MON göndermek için MetaMask bağla veya .env içine VITE_SPONSOR_KEY ekle.",
+            "Connect MetaMask (or set VITE_SPONSOR_KEY) to fund demo accounts with MON.",
           ),
         );
         return;
       }
 
-      const client = demo.client;
-      if (client && IS_DEPLOYED) {
-        const cBal = await getBalances(client.address);
-        if (cBal.rawUsdc < 5_000_000n) {
-          setSetupMsg(L("1000 Test USDC yükleniyor…", "Minting 1000 Test USDC…"));
-          await faucetUsdc(client, client.address, "1000");
-        }
-      }
-      toast("ok", L("Hazır! Gas + 1000 Test USDC yüklendi.", "Ready! Gas + 1000 Test USDC funded."));
+      toast(
+        "ok",
+        L(
+          IS_LOCAL
+            ? "Hazır! İşverene 10 MON, diğer rollere 1 MON yüklendi."
+            : "Hazır! Demo hesaplarına testnet MON yüklendi.",
+          IS_LOCAL
+            ? "Ready! Employer funded with 10 MON, other roles with 1 MON."
+            : "Ready! Demo accounts funded with testnet MON.",
+        ),
+      );
     } catch (e) {
       toast("err", friendlyError(e));
     } finally {
@@ -147,7 +158,7 @@ function AppInner() {
       prepareAll,
       setupMsg,
       needsSetup,
-      tryPerUsdc: TRY_PER_USDC,
+      tryPerMon: TRY_PER_MON,
       nameOf,
       lastTelemetry,
       jobsVersion,
@@ -173,7 +184,7 @@ function AppInner() {
               [
                 ["jobs", L("İşler", "Jobs")],
                 ["create", L("Yeni İş", "New Job")],
-                ["ramp", "TRY ⇄ USDC"],
+                ["ramp", "TRY ⇄ MON"],
               ] as [Tab, string][]
             ).map(([k, label]) => (
               <button
@@ -211,7 +222,7 @@ function AppInner() {
               </AsyncButton>
             ) : (
               <button type="button" className="ph-cta-pill tabular" onClick={() => setTab("ramp")}>
-                {balances ? `${Number(balances.usdc).toFixed(2)} USDC` : "TIK"}
+                {balances ? `${Number(balances.mon).toFixed(2)} MON` : "TIK"}
               </button>
             )}
           </div>
@@ -284,9 +295,9 @@ function AppInner() {
               </span>
             ) : (
               <>
-                <span className="mono small tabular muted">
-                  {balances ? `${Number(balances.mon).toFixed(2)} ${IS_LOCAL ? "ETH" : "MON"}` : "…"}
-                </span>
+                {signer && (
+                  <span className="mono small muted">{shortAddr(signer.address)}</span>
+                )}
                 {signer && <CopyButton text={signer.address} title={shortAddr(signer.address)} />}
                 <AsyncButton className="icon-btn" onClick={refreshBalances} title={L("Yenile", "Refresh")}>
                   <RefreshCw size={13} />

@@ -25,19 +25,12 @@ export const CONTRACT_ADDRESS = (
   "0x0000000000000000000000000000000000000000"
 ) as Address;
 
-export const USDC_ADDRESS = (
-  viteEnv.VITE_USDC_ADDRESS ||
-  deployments.usdcAddress ||
-  "0x0000000000000000000000000000000000000000"
-) as Address;
-
 export const SPONSOR_KEY = (viteEnv.VITE_SPONSOR_KEY?.trim() || "") as Hex | "";
 
-export const IS_DEPLOYED =
-  CONTRACT_ADDRESS !== "0x0000000000000000000000000000000000000000" &&
-  USDC_ADDRESS !== "0x0000000000000000000000000000000000000000";
+export const IS_DEPLOYED = CONTRACT_ADDRESS !== "0x0000000000000000000000000000000000000000";
 
-export const USDC_DECIMALS = 6;
+export const CURRENCY = "MON";
+export const MON_DECIMALS = 18;
 export const PRESENCE_WINDOW_SECS = 15 * 60;
 
 export const explorerTx = (hash: string) =>

@@ -67,7 +67,6 @@ contract Tik {
     struct JobTermsInput {
         address client;
         address arbiter;
-        address token;
         uint96 totalAmount;
         ShareInput[] shares;
         uint64 deadline;
@@ -81,7 +80,6 @@ contract Tik {
     struct JobTermsView {
         address client;
         address arbiter;
-        address token;
         uint96 totalAmount;
         uint64 deadline;
         uint64 workStart;
@@ -114,7 +112,6 @@ contract Tik {
         bool contractorRefundApproved;
         address client;
         address arbiter;
-        address token;
         uint96 totalAmount;
         uint64 deadline;
         uint64 workStart;
@@ -175,7 +172,7 @@ contract Tik {
         uint256 len = terms.shares.length;
         if (len == 0) revert InvalidShares();
         if (len > MAX_STAKEHOLDERS) revert TooManyStakeholders();
-        if (terms.arbiter == address(0) || terms.client == address(0) || terms.token == address(0)) {
+        if (terms.arbiter == address(0) || terms.client == address(0)) {
             revert InvalidArbiter();
         }
         if (terms.arbiter == terms.client || terms.arbiter == contractor || terms.client == contractor) {
@@ -213,7 +210,6 @@ contract Tik {
         job.contractor = contractor;
         job.client = terms.client;
         job.arbiter = terms.arbiter;
-        job.token = terms.token;
         job.totalAmount = terms.totalAmount;
         job.deadline = terms.deadline;
         job.workStart = terms.workStart;
@@ -263,7 +259,6 @@ contract Tik {
             address(this),
             terms.client,
             terms.arbiter,
-            terms.token,
             jobId,
             terms.totalAmount,
             receivers,
@@ -303,16 +298,17 @@ contract Tik {
         emit JobAccepted(jobId, msg.sender);
     }
 
-    /// @notice Employer locks the full job amount inside the job's isolated JobEscrow.
+    /// @notice Employer locks the full job amount (native MON) inside the job's isolated JobEscrow.
     /// Reverts with NotAllAccepted if any worker has not yet signed off on their share.
-    function deposit(uint256 jobId) external {
+    function deposit(uint256 jobId) external payable {
         JobStorage storage job = _loadJob(jobId);
         if (msg.sender != job.client) revert Unauthorized();
         if (job.status == JobStatus.PendingApproval) revert NotAllAccepted();
         if (job.status != JobStatus.Approved) revert InvalidStatus();
+        if (msg.value != job.totalAmount) revert InvalidAmount();
 
         job.status = JobStatus.Funded;
-        JobEscrow(job.escrow).fund(msg.sender);
+        JobEscrow(job.escrow).fund{value: msg.value}();
 
         emit JobFunded(jobId, job.totalAmount);
     }
@@ -625,7 +621,6 @@ contract Tik {
                 terms: JobTermsView({
                     client: job.client,
                     arbiter: job.arbiter,
-                    token: job.token,
                     totalAmount: job.totalAmount,
                     deadline: job.deadline,
                     workStart: job.workStart,

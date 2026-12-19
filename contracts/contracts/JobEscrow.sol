@@ -1,15 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.28;
 
-interface IERC20Minimal {
-    function transfer(address to, uint256 value) external returns (bool);
-    function transferFrom(address from, address to, uint256 value) external returns (bool);
-    function balanceOf(address account) external view returns (uint256);
-}
-
 /// @title JobEscrow
-/// @notice Isolated per-job escrow contract deployed by Tik.
-/// Holds funds for a single job so parallel jobs never contend on shared storage slots.
+/// @notice Isolated per-job native MON escrow contract deployed by Tik.
+/// Holds native MON for a single job so parallel jobs never contend on shared storage slots.
 /// Zero protocol fee; Tik itself never holds user funds.
 contract JobEscrow {
     /// @dev MIP-8 friendly packing: receiver (20B) + amount (12B) = 1 slot (32B);
@@ -26,7 +20,6 @@ contract JobEscrow {
     address public immutable controller;
     address public immutable client;
     address public immutable arbiter;
-    address public immutable token;
     uint256 public immutable jobId;
     uint96 public immutable totalAmount;
 
@@ -46,6 +39,7 @@ contract JobEscrow {
     error AlreadySettled();
     error NotDisputed();
     error InvalidRecipient();
+    error InvalidAmount();
     error TransferFailed();
 
     modifier onlyController() {
@@ -57,7 +51,6 @@ contract JobEscrow {
         address controller_,
         address client_,
         address arbiter_,
-        address token_,
         uint256 jobId_,
         uint96 totalAmount_,
         address[] memory receivers,
@@ -67,7 +60,6 @@ contract JobEscrow {
         controller = controller_;
         client = client_;
         arbiter = arbiter_;
-        token = token_;
         jobId = jobId_;
         totalAmount = totalAmount_;
 
@@ -89,12 +81,11 @@ contract JobEscrow {
         }
     }
 
-    function fund(address from) external onlyController {
+    function fund() external payable onlyController {
         if (funded) revert AlreadyFunded();
+        if (msg.value != totalAmount) revert InvalidAmount();
         funded = true;
-        bool ok = IERC20Minimal(token).transferFrom(from, address(this), totalAmount);
-        if (!ok) revert TransferFailed();
-        emit EscrowFunded(jobId, from, totalAmount);
+        emit EscrowFunded(jobId, client, msg.value);
     }
 
     function release(uint256 milestoneIndex) external onlyController {
@@ -104,7 +95,7 @@ contract JobEscrow {
         if (m.released || m.disputed) revert AlreadySettled();
 
         m.released = true;
-        bool ok = IERC20Minimal(token).transfer(m.receiver, m.amount);
+        (bool ok, ) = payable(m.receiver).call{value: m.amount}("");
         if (!ok) revert TransferFailed();
         emit MilestoneReleased(jobId, milestoneIndex, m.receiver, m.amount);
     }
@@ -128,7 +119,7 @@ contract JobEscrow {
         if (recipient != client && recipient != m.receiver) revert InvalidRecipient();
 
         m.resolved = true;
-        bool ok = IERC20Minimal(token).transfer(recipient, m.amount);
+        (bool ok, ) = payable(recipient).call{value: m.amount}("");
         if (!ok) revert TransferFailed();
         emit DisputeResolved(jobId, milestoneIndex, recipient, m.amount);
     }

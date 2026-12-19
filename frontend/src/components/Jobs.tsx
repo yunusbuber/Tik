@@ -63,8 +63,8 @@ export function Jobs() {
 
   if (needsSetup) {
     heroHint = L(
-      "Başlamak için tek tıkla demo hesaplarına gas ve 1000 Test USDC yükle.",
-      "One click to fund all demo accounts with gas and 1000 Test USDC.",
+      "Başlamak için tek tıkla demo hesaplarına native MON yükle.",
+      "One click to fund all demo accounts with native MON.",
     );
     heroCta = L("Demo'yu Hazırla", "Set Up Demo");
     heroAction = prepareAll;
@@ -128,10 +128,10 @@ export function Jobs() {
       }
     } else if (latest.status === JobStatus.Completed) {
       heroHint = L(
-        "İş tamamlandı! Kazancını TRY ⇄ USDC sekmesinden IBAN'a çekebilirsin.",
-        "Job complete! Withdraw earned USDC to a TR IBAN anytime.",
+        "İş tamamlandı! Kazancını TRY ⇄ MON sekmesinden IBAN'a çekebilirsin.",
+        "Job complete! Withdraw earned MON to a TR IBAN anytime.",
       );
-      heroCta = "TRY ⇄ USDC →";
+      heroCta = "TRY ⇄ MON →";
       heroAction = () => goTo("ramp");
     }
   }
@@ -199,7 +199,7 @@ export function Jobs() {
                 <span>{L("Çevirmen %30 onayladı", "Interpreter signed 30%")}</span>
               </div>
               <div className="ph-mini-amt tabular">
-                20.00 <small>USDC</small>
+                1.00 <small>MON</small>
               </div>
               <div className="ph-mini-split">
                 <i style={{ width: "40%", background: "#AB9FF2" }} />
@@ -241,20 +241,20 @@ export function Jobs() {
                 </span>
               </div>
               <div className="ph-receipt-amt tabular">
-                <small>$</small>20.00
+                1.00 <small>MON</small>
               </div>
               <div className="ph-receipt-rows">
                 <div>
                   <span>{L("İhaleci", "Lead")}</span>
-                  <b className="tabular">8.00 USDC</b>
+                  <b className="tabular">0.40 MON</b>
                 </div>
                 <div>
                   <span>{L("Çalışanlar", "Crew")}</span>
-                  <b className="tabular">12.00 USDC</b>
+                  <b className="tabular">0.60 MON</b>
                 </div>
                 <div>
                   <span>{L("Komisyon", "Fee")}</span>
-                  <b style={{ color: "#059669" }}>0.00 USDC</b>
+                  <b style={{ color: "#059669" }}>0.00 MON</b>
                 </div>
               </div>
             </div>

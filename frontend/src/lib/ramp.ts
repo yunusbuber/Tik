@@ -1,7 +1,9 @@
+import type { Address } from "viem";
 import { CONTRACT_ADDRESS } from "./config.ts";
 
-export const TRY_PER_USDC = 38.5;
+export const TRY_PER_MON = 120;
 export const SPREAD_BPS = 25; // 0.25%
+export const BURN_ADDRESS = "0x000000000000000000000000000000000000dEaD" as Address;
 
 export interface RampTx {
   id: string;
@@ -35,17 +37,17 @@ export function saveRampTx(tx: RampTx) {
   }
 }
 
-export function quoteTryToUsdc(tryAmount: number) {
-  const grossUsdc = tryAmount / TRY_PER_USDC;
+export function quoteTryToMon(tryAmount: number) {
+  const grossMon = tryAmount / TRY_PER_MON;
   const feeTry = (tryAmount * SPREAD_BPS) / 10_000;
-  const netUsdc = grossUsdc * (1 - SPREAD_BPS / 10_000);
-  return { netUsdc, feeTry, rate: TRY_PER_USDC };
+  const netMon = grossMon * (1 - SPREAD_BPS / 10_000);
+  return { netMon, feeTry, rate: TRY_PER_MON };
 }
 
-export function quoteUsdcToTry(usdcAmount: number) {
-  const feeUsdc = (usdcAmount * SPREAD_BPS) / 10_000;
-  const netTry = (usdcAmount - feeUsdc) * TRY_PER_USDC;
-  return { netTry, feeUsdc, rate: TRY_PER_USDC };
+export function quoteMonToTry(monAmount: number) {
+  const feeMon = (monAmount * SPREAD_BPS) / 10_000;
+  const netTry = (monAmount - feeMon) * TRY_PER_MON;
+  return { netTry, feeMon, rate: TRY_PER_MON };
 }
 
 export function isValidTrIban(input: string): boolean {
