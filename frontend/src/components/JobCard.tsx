@@ -5,6 +5,7 @@ import {
   FileCode2,
   Gavel,
   KeyRound,
+  Lock,
   MapPin,
   QrCode,
   ScanLine,
@@ -65,7 +66,9 @@ import {
 import { invalidateActivity, jobActivity, type Activity } from "../lib/events.ts";
 import { L, locale } from "../lib/i18n.ts";
 import { Modal, QrImage, QrScanner } from "./Qr.tsx";
-import { AsyncButton, TxChip, useToast } from "./ui.tsx";
+import { AsyncButton, CopyButton, TxChip, useToast } from "./ui.tsx";
+
+const SEGMENT_COLORS = ["#6E54FF", "#10B981", "#0EA5E9", "#F59E0B", "#EC4899", "#8B5CF6"];
 
 const mmss = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -79,7 +82,9 @@ const lastAlert = (job: Job, worker: string, kind: number) =>
   [...job.alerts].reverse().find((a) => same(a.worker, worker) && a.kind === kind);
 
 function useActivity(job: Job) {
-  const sig = `${job.status}|${job.commitments.length}|${job.stakeholders.map((s) => `${s.accepted}${s.arrived}${s.checks}${s.released}${s.disputed}`).join(",")}|${job.alerts.length}|${job.locations.length}|${job.clientRefundApproved}${job.contractorRefundApproved}`;
+  const sig = `${job.status}|${job.commitments.length}|${job.stakeholders
+    .map((s) => `${s.accepted}${s.arrived}${s.checks}${s.released}${s.disputed}`)
+    .join(",")}|${job.alerts.length}|${job.locations.length}|${job.clientRefundApproved}${job.contractorRefundApproved}`;
   const [list, setList] = useState<Activity[] | null>(null);
   useEffect(() => {
     let off = false;
@@ -182,7 +187,13 @@ export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<v
   }, [job, me, isContractor, nameOf]);
 
   const currentStep =
-    job.status === JobStatus.PendingApproval ? 1 : job.status === JobStatus.Approved ? 2 : job.status === JobStatus.Funded ? 3 : 4;
+    job.status === JobStatus.PendingApproval
+      ? 1
+      : job.status === JobStatus.Approved
+        ? 2
+        : job.status === JobStatus.Funded
+          ? 3
+          : 4;
 
   const clientUsdc = isClient && balances ? Number(balances.usdc) : null;
   const insufficient = clientUsdc !== null && clientUsdc < Number(fromUnits(t.totalAmount, 6));
@@ -194,7 +205,7 @@ export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<v
   const STEPS: { label: string; tx?: string }[] = [
     { label: L("İş tanımlandı", "Job defined"), tx: findTx("JobCreated") },
     { label: `${L("Onaylar", "Approvals")} (${accepted}/${job.stakeholders.length})`, tx: findTx("JobAccepted") },
-    { label: L("JobEscrow · iş sürüyor", "JobEscrow · live"), tx: findTx("JobFunded") },
+    { label: L("JobEscrow · aktif", "JobEscrow · live"), tx: findTx("JobFunded") },
     { label: L("Kapandı", "Closed"), tx: findTx("JobClosed") },
   ];
 
@@ -213,7 +224,7 @@ export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<v
       <div className="job-head">
         <div>
           <div className="row" style={{ gap: 8 }}>
-            <span className="job-id">#{String(job.id)}</span>
+            <span className="job-id">JOB #{String(job.id)}</span>
             <span
               className={`badge ${
                 job.status === JobStatus.Completed
@@ -227,44 +238,76 @@ export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<v
             >
               {statusLabel(job.status)}
             </span>
-            {myRole && <span className="small muted">{myRole}</span>}
+            {myRole && <span className="myrole-pill">{myRole}</span>}
           </div>
-          <div className="job-amount">
+          <div className="job-amount tabular">
             {total}
             <small>USDC</small>
+            <span className="job-try">
+              ≈ ₺{(Number(total) * tryPerUsdc).toLocaleString(locale(), { maximumFractionDigits: 0 })}
+            </span>
           </div>
-          <div className="small muted">≈ ₺{(Number(total) * tryPerUsdc).toLocaleString(locale(), { maximumFractionDigits: 0 })}</div>
         </div>
         <div className="job-side">
-          <span className="k">{L("İşveren", "Employer")}</span>
-          <span className="v">{nameOf(t.client)}</span>
-          <span className="k" style={{ marginTop: 6 }}>
-            {L("Son tarih", "Deadline")}
-          </span>
-          <span className="v" style={{ color: deadlinePassed && job.status === JobStatus.Funded ? "var(--warn)" : undefined }}>
-            {deadline.toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" })}
-          </span>
+          <div className="job-meta-item">
+            <span className="k">{L("İşveren", "Employer")}</span>
+            <span className="v">{nameOf(t.client)}</span>
+          </div>
+          <div className="job-meta-item">
+            <span className="k">{L("Son tarih", "Deadline")}</span>
+            <span className="v" style={{ color: deadlinePassed && job.status === JobStatus.Funded ? "var(--warn)" : undefined }}>
+              {deadline.toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" })}
+            </span>
+          </div>
         </div>
       </div>
 
-      <div className="small muted" style={{ marginTop: 10, lineHeight: 1.6 }}>
-        {L("Vardiya", "Shift")} {clock(Number(t.workStart) * 1000)}–{clock(Number(t.workEnd) * 1000)} ·{" "}
-        {L("0% protokol ücreti", "0% protocol fee")} · {L("Hakem", "Arbiter")} {nameOf(t.arbiter)} ·{" "}
+      {/* Proportional visual split bar */}
+      <div className="share-bar-wrap" aria-label={L("Pay dağılımı", "Share distribution")}>
+        <div className="share-bar">
+          {job.stakeholders.map((s, idx) => (
+            <div
+              key={s.account}
+              className="share-seg"
+              style={{
+                width: `${s.shareBps / 100}%`,
+                background: SEGMENT_COLORS[idx % SEGMENT_COLORS.length],
+              }}
+              title={`${nameOf(s.account)}: ${s.shareBps / 100}% (${fromUnits(shareOf(job, s))} USDC)`}
+            />
+          ))}
+        </div>
+      </div>
+
+      <div className="job-meta-strip small muted">
+        <span>
+          {L("Vardiya", "Shift")} <b>{clock(Number(t.workStart) * 1000)}–{clock(Number(t.workEnd) * 1000)}</b>
+        </span>
+        <span>·</span>
+        <span>{L("%0 protokol ücreti", "0% protocol fee")}</span>
+        <span>·</span>
+        <span>
+          {L("Hakem", "Arbiter")}: <b>{nameOf(t.arbiter)}</b>
+        </span>
+        <span>·</span>
         <a
           href={`https://www.openstreetmap.org/?mlat=${venue.lat}&mlon=${venue.lng}#map=16/${venue.lat}/${venue.lng}`}
           target="_blank"
           rel="noreferrer"
         >
           {L("konum", "venue")} ({t.radiusM} m)
-        </a>{" "}
-        ·{" "}
+        </a>
+        <span>·</span>
         {escrowLink ? (
-          <a href={escrowLink} target="_blank" rel="noreferrer">
+          <a href={escrowLink} target="_blank" rel="noreferrer" className="mono">
             JobEscrow {job.escrow.slice(0, 6)}…{job.escrow.slice(-4)} ↗
           </a>
         ) : (
-          <span className="mono">JobEscrow {job.escrow.slice(0, 6)}…{job.escrow.slice(-4)}</span>
+          <span className="mono">
+            JobEscrow {job.escrow.slice(0, 6)}…{job.escrow.slice(-4)}
+          </span>
         )}
+        <CopyButton text={job.escrow} title={L("JobEscrow adresini kopyala", "Copy JobEscrow address")} />
       </div>
 
       {job.status !== JobStatus.Refunded && (
@@ -272,7 +315,10 @@ export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<v
           {STEPS.map((s, i) => (
             <div key={i} className={`step ${i < currentStep ? "done" : i === currentStep ? "current" : ""}`}>
               <div className="bar" />
-              <span>{s.label}</span>
+              <div className="step-lbl">
+                <span className="step-num mono">0{i + 1}</span>
+                <span>{s.label}</span>
+              </div>
               {i < currentStep && <TxChip hash={s.tx} />}
             </div>
           ))}
@@ -282,22 +328,23 @@ export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<v
       <ContractStage job={job} last={activity?.at(-1)?.txHash} />
 
       <div className="stake-list">
-        {job.stakeholders.map((s) => {
+        {job.stakeholders.map((s, idx) => {
           const contractorRow = same(s.account, job.contractor);
+          const color = SEGMENT_COLORS[idx % SEGMENT_COLORS.length];
           return (
             <div key={s.account} className={`stake ${me && same(s.account, me) ? "me" : ""}`}>
-              <div>
-                <div className="who">
-                  {nameOf(s.account)}
-                  {contractorRow && (
-                    <span className="muted small" style={{ fontWeight: 500 }}>
-                      {" "}
-                      · {L("ihaleci", "contractor")}
-                    </span>
-                  )}
-                </div>
-                <div className="paybar">
-                  <span style={{ width: s.released ? "100%" : "0%" }} />
+              <div className="stake-id">
+                <span className="stake-dot" style={{ background: color }} aria-hidden="true" />
+                <div>
+                  <div className="who">
+                    {nameOf(s.account)}
+                    {contractorRow && (
+                      <span className="role-mini">{L("ihaleci", "contractor")}</span>
+                    )}
+                  </div>
+                  <div className="paybar">
+                    <span style={{ width: s.released ? "100%" : "0%", background: color }} />
+                  </div>
                 </div>
               </div>
               <div className="tranches">
@@ -317,13 +364,13 @@ export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<v
                   {s.released ? L("ödendi", "paid") : s.disputed ? L("hakemde", "disputed") : L("ödenmedi", "unpaid")}
                 </span>
               </div>
-              <div style={{ textAlign: "right", minWidth: 118 }}>
+              <div className="stake-amt tabular">
                 <div style={{ fontWeight: 700 }}>
                   {fromUnits(s.paid)} <span className="muted small">/ {fromUnits(shareOf(job, s))}</span>
                 </div>
                 <div className="small muted">
                   {pct(s.shareBps / 100)}
-                  {!s.accepted && <span style={{ color: "var(--warn)" }}> · {L("onay bekliyor", "awaiting approval")}</span>}
+                  {!s.accepted && <span style={{ color: "var(--warn)" }}> · {L("onay bekliyor", "awaiting")}</span>}
                 </div>
               </div>
             </div>
@@ -342,16 +389,19 @@ export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<v
               })
             }
           >
-            {L("Payımı ve şartları onayla", "Accept my share & terms")} · {pct(myStake.shareBps / 100)}
+            <Check size={16} /> {L("Payımı ve şartları onayla", "Accept my share & terms")} · {pct(myStake.shareBps / 100)}
           </AsyncButton>
         )}
 
         {job.status === JobStatus.PendingApproval && isClient && (
-          <div className="callout small">
-            {L(
-              "Tüm çalışanlar kendi payını onaylayana kadar fonlama kontrat tarafından engellenir (NotAllAccepted).",
-              "Funding is blocked on-chain (NotAllAccepted) until every worker accepts their own share.",
-            )}
+          <div className="callout small row" style={{ gap: 8, width: "100%" }}>
+            <Lock size={15} />
+            <span>
+              {L(
+                "Tüm çalışanlar kendi payını onaylayana kadar fonlama kontrat tarafından engellenir (NotAllAccepted).",
+                "Funding is blocked on-chain (NotAllAccepted) until every worker accepts their own share.",
+              )}
+            </span>
           </div>
         )}
 
@@ -360,9 +410,13 @@ export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<v
             <AsyncButton
               className="btn"
               disabled={insufficient}
-              onClick={() => run(L(`${total} USDC JobEscrow'a kilitlendi`, `${total} USDC locked in JobEscrow`), () => depositJob(signer, job))}
+              onClick={() =>
+                run(L(`${total} USDC JobEscrow'a kilitlendi`, `${total} USDC locked in JobEscrow`), () =>
+                  depositJob(signer, job),
+                )
+              }
             >
-              {L("Parayı JobEscrow'a kilitle", "Lock money in JobEscrow")} · {total} USDC
+              <Lock size={15} /> {L("Parayı JobEscrow'a kilitle", "Lock money in JobEscrow")} · {total} USDC
             </AsyncButton>
             {insufficient && (
               <div className="callout warn small">
@@ -376,13 +430,15 @@ export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<v
         )}
 
         {job.status === JobStatus.Approved && !isClient && (
-          <div className="callout small">
+          <div className="callout small" style={{ width: "100%" }}>
             {L("Tüm paylar onaylandı. İşverenin fonlaması bekleniyor.", "All shares accepted. Waiting for employer deposit.")}
           </div>
         )}
       </div>
 
-      {signer && job.status === JobStatus.Funded && isContractor && <ContractorPanel job={job} signer={signer} run={run} />}
+      {signer && job.status === JobStatus.Funded && isContractor && (
+        <ContractorPanel job={job} signer={signer} run={run} />
+      )}
       {job.status === JobStatus.Funded && isClient && job.commitments.length === 0 && (
         <div className="callout warn small" style={{ marginTop: 12 }}>
           {L("İhaleci henüz saha kodlarını oluşturmadı.", "Contractor has not created on-site codes yet.")}
@@ -391,14 +447,22 @@ export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<v
       {signer && job.status === JobStatus.Funded && isWorker && myStake && (
         <WorkerPanel job={job} me={myStake} signer={signer} run={run} venue={venue} />
       )}
-      {signer && job.status === JobStatus.Funded && isArbiter && <ArbiterPanel job={job} signer={signer} run={run} />}
-      {signer && isArbiter && job.stakeholders.some((s) => s.disputed) && <DisputePanel job={job} signer={signer} run={run} />}
+      {signer && job.status === JobStatus.Funded && isArbiter && (
+        <ArbiterPanel job={job} signer={signer} run={run} />
+      )}
+      {signer && isArbiter && job.stakeholders.some((s) => s.disputed) && (
+        <DisputePanel job={job} signer={signer} run={run} />
+      )}
 
       <div className="job-actions">
         {signer && job.status === JobStatus.Funded && isClient && (
           <AsyncButton
             className="btn ok"
-            onClick={() => run(L("İş tek işlemde kapandı, paylar dağıtıldı", "Job closed atomically, all shares paid"), () => completeJob(signer, job.id))}
+            onClick={() =>
+              run(L("İş tek işlemde kapandı, paylar dağıtıldı", "Job closed atomically, all shares paid"), () =>
+                completeJob(signer, job.id),
+              )
+            }
           >
             {L("İşi kapat · tek işlemde dağıt", "Close job · atomic payout")}
           </AsyncButton>
@@ -409,7 +473,10 @@ export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<v
             className="btn ghost sm"
             onClick={() =>
               run(
-                L("İptal onayı kaydedildi (iki taraf onaylayınca uygulanır)", "Cancellation approval recorded (executes when both sign)"),
+                L(
+                  "İptal onayı kaydedildi (iki taraf onaylayınca uygulanır)",
+                  "Cancellation approval recorded (executes when both sign)",
+                ),
                 () => refundJob(signer, job.id),
               )
             }
@@ -422,14 +489,16 @@ export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<v
         {signer && job.status === JobStatus.Funded && deadlinePassed && (
           <AsyncButton
             className="btn secondary"
-            onClick={() => run(L("Son tarih dağıtımı tamamlandı", "Deadline payout executed"), () => releaseJob(signer, job.id))}
+            onClick={() =>
+              run(L("Son tarih dağıtımı tamamlandı", "Deadline payout executed"), () => releaseJob(signer, job.id))
+            }
           >
             {L("Son tarih doldu · dağıtımı başlat", "Deadline passed · execute payout")}
           </AsyncButton>
         )}
 
         {job.status === JobStatus.Completed && myStake && myStake.released && (
-          <div className="callout ok small">
+          <div className="callout ok small" style={{ width: "100%" }}>
             {L(`${fromUnits(myStake.paid)} USDC hesabına geçti (%0 ücret).`, `${fromUnits(myStake.paid)} USDC received (0% fee).`)}{" "}
             <button className="btn ghost sm" onClick={() => goTo("ramp")}>
               {L("TL olarak çek →", "Withdraw as TRY →")}
@@ -451,7 +520,9 @@ function ContractStage({ job, last }: { job: Job; last?: string }) {
         ? [["deposit(jobId)", L("işveren", "employer")]]
         : job.status === JobStatus.Funded
           ? [
-              ...(job.commitments.length === 0 ? [["setCodes(jobId, hashes)", L("ihaleci", "contractor")] as [string, string]] : []),
+              ...(job.commitments.length === 0
+                ? ([["setCodes(jobId, hashes)", L("ihaleci", "contractor")]] as [string, string][])
+                : []),
               ["checkIn(jobId, code)", L("çalışan", "worker")],
               ["confirmPresenceAll(jobId, absent)", L("ihaleci", "contractor")],
               ["claim(jobId, secret)", L("çalışan", "worker")],
@@ -465,8 +536,8 @@ function ContractStage({ job, last }: { job: Job; last?: string }) {
   return (
     <div className="contract-stage">
       <div className="row" style={{ gap: 8 }}>
-        <FileCode2 size={15} />
-        <b>{L("Kontrat · bu aşama", "Contract · this stage")}</b>
+        <FileCode2 size={15} className="violet-ico" />
+        <b>{L("Monad kontrat · bu aşama", "Monad contract · this stage")}</b>
         {ekLink ? (
           <a className="mono small" href={ekLink} target="_blank" rel="noreferrer">
             EkIsler {CONTRACT_ADDRESS.slice(0, 6)}…{CONTRACT_ADDRESS.slice(-4)} ↗
@@ -476,7 +547,8 @@ function ContractStage({ job, last }: { job: Job; last?: string }) {
             EkIsler {CONTRACT_ADDRESS.slice(0, 6)}…{CONTRACT_ADDRESS.slice(-4)}
           </span>
         )}
-        <span className="muted small">· Monad EVM</span>
+        <div className="spacer" />
+        {last && <TxChip hash={last} />}
       </div>
       <div className="fns">
         {fns.map(([f, who]) => (
@@ -486,12 +558,6 @@ function ContractStage({ job, last }: { job: Job; last?: string }) {
           </span>
         ))}
       </div>
-      {last && (
-        <div className="row small" style={{ gap: 6 }}>
-          <span className="muted">{L("Son işlem", "Last tx")}:</span>
-          <TxChip hash={last} />
-        </div>
-      )}
     </div>
   );
 }
@@ -518,7 +584,7 @@ function ChainLog({ job, activity }: { job: Job; activity: Activity[] | null }) 
       case "PresenceChecked":
         return a.data.present
           ? L(`Kod 2 · ${who} çalışıyor`, `Code 2 · ${who} working`)
-          : L(`Kod 2 · ${who} çalışmıyor olarak bildirildi`, `Code 2 · ${who} reported absent`);
+          : L(`Kod 2 · ${who} çalışmıyor bildirildi`, `Code 2 · ${who} reported absent`);
       case "LocationSubmitted":
         return L(`${who} konum kanıtı · ${a.data.distanceM} m`, `${who} location proof · ${a.data.distanceM} m`);
       case "AlertRaised":
@@ -539,12 +605,12 @@ function ChainLog({ job, activity }: { job: Job; activity: Activity[] | null }) 
   return (
     <details className="chainlog">
       <summary>
-        <ShieldCheck size={16} /> {L("Zincir kaydı", "On-chain record")}
+        <ShieldCheck size={15} className="violet-ico" /> {L("Zincir kaydı", "On-chain record")}
         <span className="muted small"> · {activity === null ? "…" : L(`${activity.length} olay`, `${activity.length} events`)}</span>
       </summary>
       {activity && activity.length === 0 && (
         <div className="small muted" style={{ padding: "8px 0" }}>
-          {L("Bu iş için son blok aralığında event bulunamadı.", "No events found in the recent block window.")}
+          {L("Son blok penceresinde olay bulunamadı.", "No events found in the recent block window.")}
         </div>
       )}
       <ol>
@@ -558,7 +624,7 @@ function ChainLog({ job, activity }: { job: Job; activity: Activity[] | null }) 
         ))}
       </ol>
       <div className="small muted">
-        {L("İş", "Job")} #{String(job.id)} · {L("JobEscrow", "JobEscrow")} <span className="mono">{job.escrow.slice(0, 10)}…</span>
+        {L("İş", "Job")} #{String(job.id)} · JobEscrow <span className="mono">{job.escrow.slice(0, 10)}…</span>
       </div>
     </details>
   );
@@ -587,7 +653,7 @@ function ContractorPanel({ job, signer, run }: { job: Job; signer: Signer; run: 
   const create = async () => {
     const { codes: fresh, commitments } = await makeCodes(job.stakeholders.length);
     saveCodes(job.id, fresh);
-    await run(L("Saha kodları hazır (sadece sha256 özetleri zincire yazıldı)", "On-site codes ready (only sha256 hashes on-chain)"), () =>
+    await run(L("Saha kodları hazır (sadece sha256 özetleri zincirde)", "On-site codes ready (only sha256 hashes on-chain)"), () =>
       setCodes(signer, job.id, commitments),
     );
   };
@@ -595,12 +661,12 @@ function ContractorPanel({ job, signer, run }: { job: Job; signer: Signer; run: 
   return (
     <div className="panel">
       <div className="panel-title">
-        <QrCode size={17} /> {L("Saha kontrolü · ihaleci paneli", "On-site control · contractor panel")}
+        <QrCode size={16} className="violet-ico" /> {L("Saha kontrolü · ihaleci paneli", "On-site control · contractor panel")}
       </div>
 
       {!ready && (
         <AsyncButton className="btn" onClick={create}>
-          <KeyRound size={16} /> {L("Saha kodlarını oluştur (sha256)", "Create on-site codes (sha256)")}
+          <KeyRound size={15} /> {L("Saha kodlarını oluştur (sha256)", "Create on-site codes (sha256)")}
         </AsyncButton>
       )}
 
@@ -636,7 +702,7 @@ function ContractorPanel({ job, signer, run }: { job: Job; signer: Signer; run: 
                 <Bell size={15} />
                 <b>{L("Kod 2 · yoklama zamanı", "Code 2 · roll call")}</b>
                 <div className="spacer" />
-                <span className="badge warn">{mmss(to - now)}</span>
+                <span className="badge warn mono">{mmss(to - now)}</span>
               </div>
               {roster.map(({ s }) => (
                 <label key={s.account} className="row small" style={{ gap: 6 }}>
@@ -670,20 +736,30 @@ function ContractorPanel({ job, signer, run }: { job: Job; signer: Signer; run: 
         workers.map(({ s, idx }) => {
           const left = lastAlert(job, s.account, ALERT_LEFT_AREA);
           return (
-            <div key={s.account} className="stack" style={{ gap: 6, borderTop: "1px solid var(--line)", paddingTop: 10 }}>
+            <div key={s.account} className="worker-ctrl-row">
               <div className="row" style={{ justifyContent: "space-between" }}>
                 <span style={{ fontWeight: 600 }}>{nameOf(s.account)}</span>
                 <span className="row" style={{ gap: 6 }}>
-                  <button className="btn secondary sm" disabled={!codes || s.arrived} onClick={() => setOpen({ idx, kind: CODE_ARRIVAL })}>
-                    {s.arrived ? <Check size={14} /> : <KeyRound size={14} />} {s.arrived ? L("Geldi", "Arrived") : L("Kod 1", "Code 1")}
+                  <button
+                    className="btn secondary sm"
+                    disabled={!codes || s.arrived}
+                    onClick={() => setOpen({ idx, kind: CODE_ARRIVAL })}
+                  >
+                    {s.arrived ? <Check size={14} /> : <KeyRound size={14} />}
+                    {s.arrived ? L("Geldi", "Arrived") : L("Kod 1", "Code 1")}
                   </button>
-                  <button className="btn secondary sm" disabled={!codes || s.released || s.disputed} onClick={() => setOpen({ idx, kind: CODE_FINAL })}>
-                    {s.released ? <Check size={14} /> : <QrCode size={14} />} {s.released ? L("Ödendi", "Paid") : L("Gün sonu QR", "End-of-day QR")}
+                  <button
+                    className="btn sm"
+                    disabled={!codes || s.released || s.disputed}
+                    onClick={() => setOpen({ idx, kind: CODE_FINAL })}
+                  >
+                    {s.released ? <Check size={14} /> : <QrCode size={14} />}
+                    {s.released ? L("Ödendi", "Paid") : L("Gün sonu QR", "End-of-day QR")}
                   </button>
                 </span>
               </div>
               {left && !s.released && (
-                <div className="callout warn small row" style={{ gap: 6 }}>
+                <div className="callout warn small row" style={{ gap: 6, marginTop: 6 }}>
                   <TriangleAlert size={14} /> {hhmm(left.timestamp)} · {L(`alandan çıktı (${left.distanceM} m)`, `left venue (${left.distanceM} m)`)}
                 </div>
               )}
@@ -693,7 +769,14 @@ function ContractorPanel({ job, signer, run }: { job: Job; signer: Signer; run: 
 
       {open && openItem && codes && open.kind === CODE_ARRIVAL && (
         <Modal title={`${L("Kod 1", "Code 1")} · ${nameOf(openItem.s.account)}`} onClose={() => setOpen(null)}>
-          <div className="code-big">{formatCode(codes[openItem.idx * CODES + CODE_ARRIVAL])}</div>
+          <div className="code-box">
+            <div className="code-big">{formatCode(codes[openItem.idx * CODES + CODE_ARRIVAL])}</div>
+            <CopyButton
+              text={formatCode(codes[openItem.idx * CODES + CODE_ARRIVAL])}
+              title={L("Kodu kopyala", "Copy code")}
+              className="code-copy"
+            />
+          </div>
           <p className="small muted" style={{ textAlign: "center", margin: 0 }}>
             {L("Varış kanıtıdır, para hareket ettirmez.", "Proof of arrival only; moves no money.")}
           </p>
@@ -702,13 +785,28 @@ function ContractorPanel({ job, signer, run }: { job: Job; signer: Signer; run: 
 
       {open && openItem && codes && open.kind === CODE_FINAL && (
         <Modal title={`${L("Gün sonu QR'ı", "End-of-day QR")} · ${nameOf(openItem.s.account)}`} onClose={() => setOpen(null)}>
-          <QrImage text={encodeQr({ jobId: job.id, worker: openItem.s.account, secret: codes[openItem.idx * CODES + CODE_FINAL] })} />
-          <p className="small muted" style={{ textAlign: "center", margin: 0 }}>
-            {L(
-              `Okutulunca ${fromUnits(shareOf(job, openItem.s))} USDC anında ödenir (%0 ücret).`,
-              `Scanning releases ${fromUnits(shareOf(job, openItem.s))} USDC immediately (0% fee).`,
-            )}
-          </p>
+          {(() => {
+            const payload = encodeQr({
+              jobId: job.id,
+              worker: openItem.s.account,
+              secret: codes[openItem.idx * CODES + CODE_FINAL],
+            });
+            return (
+              <>
+                <QrImage text={payload} />
+                <div className="qr-copy-row">
+                  <span className="mono small truncate">{payload}</span>
+                  <CopyButton text={payload} title={L("QR metnini kopyala", "Copy QR payload")} />
+                </div>
+                <p className="small muted" style={{ textAlign: "center", margin: 0 }}>
+                  {L(
+                    `Okutulunca ${fromUnits(shareOf(job, openItem.s))} USDC anında ödenir (%0 ücret).`,
+                    `Scanning releases ${fromUnits(shareOf(job, openItem.s))} USDC immediately (0% fee).`,
+                  )}
+                </p>
+              </>
+            );
+          })()}
         </Modal>
       )}
     </div>
@@ -739,9 +837,7 @@ function WorkerPanel({
 
   const applyTyped = async () => {
     const code = normalizeCode(typed);
-    if (!code) {
-      return toast("err", L(`Kod ${CODE_LENGTH} karakter olmalı`, `Code must be ${CODE_LENGTH} characters`));
-    }
+    if (!code) return toast("err", L(`Kod ${CODE_LENGTH} karakter olmalı`, `Code must be ${CODE_LENGTH} characters`));
     if (await run(L("Kod 1 doğrulandı · varış zincirde", "Code 1 verified · arrival recorded"), () => checkIn(signer, job.id, code))) {
       setTyped("");
     }
@@ -753,13 +849,25 @@ function WorkerPanel({
     if (p.jobId !== job.id) return toast("err", L(`Bu QR başka işe ait (#${p.jobId})`, `QR belongs to job #${p.jobId}`));
     if (!same(p.worker, me.account)) return toast("err", L("Bu QR başka çalışan için", "QR issued for another worker"));
     setScanning(false);
-    await run(L("Payının tamamı hesabına geçti!", "Full share released to your account!"), () => claimPayment(signer, job.id, p.secret));
+    await run(L("Payının tamamı hesabına geçti!", "Full share released to your account!"), () =>
+      claimPayment(signer, job.id, p.secret),
+    );
   };
 
   const dist = pos ? Math.round(distanceM(pos.lat, pos.lng, venue.lat, venue.lng)) : null;
 
-  if (me.released) return <div className="callout ok small" style={{ marginTop: 12 }}>{L("Payının tamamı ödendi.", "Your full share has been paid.")}</div>;
-  if (me.disputed) return <div className="callout err small" style={{ marginTop: 12 }}>{L("Payın hakem kararını bekliyor.", "Your share is awaiting arbiter resolution.")}</div>;
+  if (me.released)
+    return (
+      <div className="callout ok small" style={{ marginTop: 12 }}>
+        {L("Payının tamamı ödendi.", "Your full share has been paid.")}
+      </div>
+    );
+  if (me.disputed)
+    return (
+      <div className="callout err small" style={{ marginTop: 12 }}>
+        {L("Payın hakem kararını bekliyor.", "Your share is awaiting arbiter resolution.")}
+      </div>
+    );
 
   return (
     <div className="panel">
@@ -772,7 +880,7 @@ function WorkerPanel({
       {!me.arrived ? (
         <>
           <div className="panel-title">
-            <KeyRound size={16} /> {L("Kod 1 · varış kanıtı (para ödemez)", "Code 1 · arrival proof (moves no money)")}
+            <KeyRound size={16} className="violet-ico" /> {L("Kod 1 · varış kanıtı (para ödemez)", "Code 1 · arrival proof (moves no money)")}
           </div>
           <div className="row" style={{ flexWrap: "nowrap" }}>
             <input
@@ -796,18 +904,17 @@ function WorkerPanel({
       ) : (
         <>
           <div className="panel-title">
-            <ScanLine size={16} /> {L("Gün sonu QR · tam ödeme", "End-of-day QR · full payout")} {fromUnits(shareOf(job, me))} USDC
+            <ScanLine size={16} className="violet-ico" /> {L("Gün sonu QR · tam ödeme", "End-of-day QR · full payout")}{" "}
+            <span className="tabular">{fromUnits(shareOf(job, me))} USDC</span>
           </div>
-          {camSupport !== "ok" && (
-            <div className="callout warn small">{cameraMessage(camSupport)}</div>
-          )}
+          {camSupport !== "ok" && <div className="callout warn small">{cameraMessage(camSupport)}</div>}
           <div className="row">
             <button className="btn" onClick={() => setScanning(true)}>
               <ScanLine size={16} /> {L("QR okut", "Scan QR")}
             </button>
             {demoCodes && (
               <AsyncButton
-                className="btn ghost sm"
+                className="btn secondary sm"
                 onClick={() => applyQr(encodeQr({ jobId: job.id, worker: me.account, secret: demoCodes[idx * CODES + CODE_FINAL] }))}
               >
                 {L("Demo: Gün sonu QR'ını okut", "Demo: use end-of-day QR")}
@@ -817,50 +924,52 @@ function WorkerPanel({
         </>
       )}
 
-      <div className="panel-title" style={{ marginTop: 6 }}>
-        <MapPin size={15} /> {L("Konum kanıtı (yalnızca mesafe + hash)", "Location proof (distance + hash only)")}
-      </div>
-      <div className="row">
-        <button
-          className="btn secondary sm"
-          onClick={() =>
-            navigator.geolocation.getCurrentPosition(
-              (p) => setPos({ lat: p.coords.latitude, lng: p.coords.longitude }),
-              (e) => toast("err", friendlyError(e)),
-            )
-          }
-        >
-          {L("Konumumu al", "Get location")}
-        </button>
-        <button className="btn ghost sm" onClick={() => setPos({ lat: venue.lat + 0.0003, lng: venue.lng + 0.0002 })}>
-          {L("Demo: alandayım (~40 m)", "Demo: at venue (~40 m)")}
-        </button>
-        <AsyncButton
-          className="btn ghost sm"
-          onClick={() =>
-            run(L("Alandan çıkış bildirildi (650 m)", "Left-venue proof recorded (650 m)"), async () => {
-              const { reading, hash } = await commitReading({ lat: venue.lat + 0.0058, lng: venue.lng, at: Date.now() });
-              saveReading(job.id, me.account, reading);
-              return submitLocation(signer, job.id, 650, hash);
-            })
-          }
-        >
-          {L("Demo: alandan çık", "Demo: leave venue")}
-        </AsyncButton>
-        {pos && dist !== null && (
-          <AsyncButton
-            className="btn sm"
+      <div className="loc-strip">
+        <div className="panel-title" style={{ fontSize: 13 }}>
+          <MapPin size={14} className="violet-ico" /> {L("Konum kanıtı (yalnızca mesafe + hash)", "Location proof (distance + hash only)")}
+        </div>
+        <div className="row" style={{ gap: 6 }}>
+          <button
+            className="btn secondary sm"
             onClick={() =>
-              run(L(`Konum kanıtı gönderildi (${dist} m)`, `Location proof sent (${dist} m)`), async () => {
-                const { reading, hash } = await commitReading({ lat: pos.lat, lng: pos.lng, at: Date.now() });
+              navigator.geolocation.getCurrentPosition(
+                (p) => setPos({ lat: p.coords.latitude, lng: p.coords.longitude }),
+                (e) => toast("err", friendlyError(e)),
+              )
+            }
+          >
+            {L("Konumumu al", "Get location")}
+          </button>
+          <button className="btn ghost sm" onClick={() => setPos({ lat: venue.lat + 0.0003, lng: venue.lng + 0.0002 })}>
+            {L("Demo: ~40 m", "Demo: ~40 m")}
+          </button>
+          <AsyncButton
+            className="btn ghost sm"
+            onClick={() =>
+              run(L("Alandan çıkış bildirildi (650 m)", "Left-venue proof recorded (650 m)"), async () => {
+                const { reading, hash } = await commitReading({ lat: venue.lat + 0.0058, lng: venue.lng, at: Date.now() });
                 saveReading(job.id, me.account, reading);
-                return submitLocation(signer, job.id, dist, hash);
+                return submitLocation(signer, job.id, 650, hash);
               })
             }
           >
-            {L(`Gönder (${dist} m)`, `Submit (${dist} m)`)}
+            {L("Demo: alandan çık", "Demo: leave venue")}
           </AsyncButton>
-        )}
+          {pos && dist !== null && (
+            <AsyncButton
+              className="btn sm"
+              onClick={() =>
+                run(L(`Konum kanıtı gönderildi (${dist} m)`, `Location proof sent (${dist} m)`), async () => {
+                  const { reading, hash } = await commitReading({ lat: pos.lat, lng: pos.lng, at: Date.now() });
+                  saveReading(job.id, me.account, reading);
+                  return submitLocation(signer, job.id, dist, hash);
+                })
+              }
+            >
+              {L(`Gönder (${dist} m)`, `Submit (${dist} m)`)}
+            </AsyncButton>
+          )}
+        </div>
       </div>
 
       {scanning && (
@@ -878,7 +987,7 @@ function ArbiterPanel({ job, signer, run }: { job: Job; signer: Signer; run: Ret
   return (
     <div className="panel">
       <div className="panel-title">
-        <Gavel size={16} /> {L("Hakem paneli", "Arbiter panel")}
+        <Gavel size={16} className="violet-ico" /> {L("Hakem paneli", "Arbiter panel")}
       </div>
       {job.locations.length === 0 && <div className="small muted">{L("Konum kanıtı yok.", "No location proofs yet.")}</div>}
       {workers.map((s) => {
@@ -887,22 +996,30 @@ function ArbiterPanel({ job, signer, run }: { job: Job; signer: Signer; run: Ret
         const last = proofs[proofs.length - 1];
         const inside = last.distanceM <= job.terms.radiusM;
         return (
-          <div key={s.account} className="row" style={{ justifyContent: "space-between", borderTop: "1px solid var(--line)", paddingTop: 8 }}>
-            <span className="small">
-              <b>{nameOf(s.account)}</b> · {last.distanceM} m ({inside ? L("alan içi", "inside") : L("alan dışı", "outside")})
-            </span>
-            <span className="row" style={{ gap: 6 }}>
-              {!s.arrived && (
-                <AsyncButton className="btn sm" onClick={() => run(L("Geldi olarak işaretlendi", "Marked arrived"), () => arbiterConfirmArrival(signer, job.id, s.account))}>
-                  {L("Geldi işaretle", "Mark arrived")}
-                </AsyncButton>
-              )}
-              {!s.released && !s.disputed && (
-                <AsyncButton className="btn secondary sm" onClick={() => run(L("Pay serbest bırakıldı", "Share released"), () => arbiterRelease(signer, job.id, s.account))}>
-                  {L("Payı serbest bırak", "Release share")}
-                </AsyncButton>
-              )}
-            </span>
+          <div key={s.account} className="worker-ctrl-row">
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <span className="small">
+                <b>{nameOf(s.account)}</b> · {last.distanceM} m ({inside ? L("alan içi", "inside") : L("alan dışı", "outside")})
+              </span>
+              <span className="row" style={{ gap: 6 }}>
+                {!s.arrived && (
+                  <AsyncButton
+                    className="btn sm"
+                    onClick={() => run(L("Geldi olarak işaretlendi", "Marked arrived"), () => arbiterConfirmArrival(signer, job.id, s.account))}
+                  >
+                    {L("Geldi işaretle", "Mark arrived")}
+                  </AsyncButton>
+                )}
+                {!s.released && !s.disputed && (
+                  <AsyncButton
+                    className="btn secondary sm"
+                    onClick={() => run(L("Pay serbest bırakıldı", "Share released"), () => arbiterRelease(signer, job.id, s.account))}
+                  >
+                    {L("Payı serbest bırak", "Release share")}
+                  </AsyncButton>
+                )}
+              </span>
+            </div>
           </div>
         );
       })}
@@ -925,7 +1042,7 @@ function DisputePanel({ job, signer, run }: { job: Job; signer: Signer; run: Ret
   return (
     <div className="panel">
       <div className="panel-title">
-        <Gavel size={16} /> {L("JobEscrow anlaşmazlıkları", "JobEscrow disputes")}
+        <Gavel size={16} className="violet-ico" /> {L("JobEscrow anlaşmazlıkları", "JobEscrow disputes")}
       </div>
       {!milestones && <div className="small muted">{L("Okunuyor…", "Loading…")}</div>}
       {milestones && open.length === 0 && <div className="small muted">{L("Açık dispute yok.", "No open disputes.")}</div>}

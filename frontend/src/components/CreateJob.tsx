@@ -1,4 +1,4 @@
-import { Bell, X } from "lucide-react";
+import { Bell, Shield, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { isAddress, type Address } from "viem";
 import { useApp } from "../app-context.tsx";
@@ -7,6 +7,8 @@ import { createJob, friendlyError } from "../lib/contract.ts";
 import { L, locale } from "../lib/i18n.ts";
 import { allRoles, roleText } from "../lib/wallet.ts";
 import { AsyncButton, useToast } from "./ui.tsx";
+
+const SEGMENT_COLORS = ["#6E54FF", "#10B981", "#0EA5E9", "#F59E0B", "#EC4899", "#8B5CF6"];
 
 interface Row {
   who: string;
@@ -50,7 +52,6 @@ export function CreateJob() {
   const [workEnd, setWorkEnd] = useState(() => toLocalInput(new Date(Date.now() + 8 * 3600 * 1000)));
   const [arbiterWho, setArbiterWho] = useState("arbiter");
   const [arbiterCustom, setArbiterCustom] = useState("");
-  // Default Kayseri venue (Erciyes Teknopark) for Monad Blitz Kayseri
   const [venue, setVenue] = useState({ lat: "38.709600", lng: "35.524500", radius: "300" });
 
   const resolve = (who: string, custom: string) =>
@@ -65,11 +66,18 @@ export function CreateJob() {
   const stakeholders = useMemo(() => {
     if (!signer) return [];
     return [
-      { address: signer.address, percent: Number(contractorPct) },
-      ...rows.map((r) => ({ address: resolve(r.who, r.custom), percent: Number(r.percent) })),
+      { address: signer.address, percent: Number(contractorPct), label: nameOf(signer.address) },
+      ...rows.map((r) => {
+        const address = resolve(r.who, r.custom);
+        return {
+          address,
+          percent: Number(r.percent),
+          label: address ? nameOf(address) : L("Çalışan", "Worker"),
+        };
+      }),
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signer, rows, contractorPct, demo, wallet]);
+  }, [signer, rows, contractorPct, demo, wallet, nameOf]);
 
   const totalPct = stakeholders.reduce((a, s) => a + (Number.isFinite(s.percent) ? s.percent : 0), 0);
   const clientAddr = resolve(clientWho, clientCustom);
@@ -77,7 +85,12 @@ export function CreateJob() {
 
   const problems: string[] = [];
   if (!IS_DEPLOYED)
-    problems.push(L("Kontrat adresi henüz yapılandırılmadı (deploy sonrası deployments.json güncellenir)", "Contract address not configured yet (run deploy script to populate deployments.json)"));
+    problems.push(
+      L(
+        "Kontrat adresi henüz yapılandırılmadı (deploy sonrası deployments.json güncellenir)",
+        "Contract address not configured yet (run deploy script to populate deployments.json)",
+      ),
+    );
   if (!signer) problems.push(L("Önce bir hesap seç", "Pick an account first"));
   if (!isAddress(clientAddr)) problems.push(L("İşveren adresi geçersiz (0x…)", "Invalid employer EVM address (0x…)"));
   if (clientAddr && signer && clientAddr.toLowerCase() === signer.address.toLowerCase())
@@ -195,7 +208,7 @@ export function CreateJob() {
               <button
                 key={l}
                 type="button"
-                className="btn secondary sm"
+                className="pill-preset"
                 onClick={() => setDeadline(toLocalInput(new Date(Date.now() + s * 1000)))}
               >
                 {l}
@@ -216,7 +229,7 @@ export function CreateJob() {
               <button
                 key={l}
                 type="button"
-                className="btn secondary sm"
+                className="pill-preset"
                 onClick={() => {
                   const now = Date.now();
                   setWorkStart(toLocalInput(new Date(now)));
@@ -229,7 +242,7 @@ export function CreateJob() {
           </span>
           {kod2At && (
             <span className="small muted row" style={{ fontWeight: 400, gap: 6, flexWrap: "nowrap", alignItems: "flex-start" }}>
-              <Bell size={14} style={{ flex: "none", marginTop: 2 }} />
+              <Bell size={14} style={{ flex: "none", marginTop: 2 }} className="violet-ico" />
               <span>
                 {L(
                   `Kod 2 yoklaması ${kod2At.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })} itibarıyla 15 dk açılır (zincirde zorunlu).`,
@@ -251,21 +264,21 @@ export function CreateJob() {
           <span className="row" style={{ gap: 6 }}>
             <button
               type="button"
-              className="btn secondary sm"
+              className="pill-preset"
               onClick={() => setVenue({ lat: "38.709600", lng: "35.524500", radius: "300" })}
             >
               Erciyes Teknopark, Kayseri
             </button>
             <button
               type="button"
-              className="btn secondary sm"
+              className="pill-preset"
               onClick={() => setVenue({ lat: "41.033900", lng: "28.977200", radius: "300" })}
             >
               Grand Pera, Beyoğlu
             </button>
             <button
               type="button"
-              className="btn secondary sm"
+              className="pill-preset"
               onClick={() =>
                 navigator.geolocation.getCurrentPosition(
                   (p) => setVenue({ ...venue, lat: p.coords.latitude.toFixed(6), lng: p.coords.longitude.toFixed(6) }),
@@ -304,10 +317,41 @@ export function CreateJob() {
           </p>
         </div>
 
+        {/* Live proportional split bar */}
+        <div className="share-bar-wrap">
+          <div className="share-bar live">
+            {stakeholders.map((s, idx) => {
+              const p = Number.isFinite(s.percent) && s.percent > 0 ? s.percent : 0;
+              return (
+                <div
+                  key={idx}
+                  className="share-seg"
+                  style={{
+                    width: `${totalPct > 0 ? (p / Math.max(totalPct, 100)) * 100 : 0}%`,
+                    background: SEGMENT_COLORS[idx % SEGMENT_COLORS.length],
+                  }}
+                  title={`${s.label}: ${p}%`}
+                />
+              );
+            })}
+          </div>
+          <div className="share-legend">
+            {stakeholders.map((s, idx) => (
+              <span key={idx} className="legend-item">
+                <i style={{ background: SEGMENT_COLORS[idx % SEGMENT_COLORS.length] }} />
+                {s.label} <b className="tabular">{Number.isFinite(s.percent) ? s.percent : 0}%</b>
+              </span>
+            ))}
+          </div>
+        </div>
+
         <div className="stake-list">
           <div className="stake me">
-            <div style={{ fontWeight: 600 }}>
-              {signer ? nameOf(signer.address) : "—"} · {L("ihaleci", "contractor")}
+            <div className="stake-id">
+              <span className="stake-dot" style={{ background: SEGMENT_COLORS[0] }} />
+              <div style={{ fontWeight: 600 }}>
+                {signer ? nameOf(signer.address) : "—"} <span className="role-mini">{L("ihaleci", "contractor")}</span>
+              </div>
             </div>
             <div className="row" style={{ gap: 4 }}>
               %
@@ -318,29 +362,35 @@ export function CreateJob() {
                 onChange={(e) => setContractorPct(e.target.value.replace(",", "."))}
               />
             </div>
-            <div className="small muted">{((Number(amount) * Number(contractorPct)) / 100 || 0).toFixed(2)} USDC</div>
+            <div className="small muted tabular">
+              {((Number(amount) * Number(contractorPct)) / 100 || 0).toFixed(2)} USDC
+            </div>
           </div>
+
           {rows.map((r, i) => (
             <div className="stake" key={i}>
-              <div className="stack" style={{ gap: 6 }}>
-                <select
-                  value={r.who}
-                  onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, who: e.target.value } : x)))}
-                >
-                  {options.map((o) => (
-                    <option key={o.key} value={o.key}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-                {r.who === "custom" && (
-                  <input
-                    className="mono"
-                    placeholder="0x…"
-                    value={r.custom}
-                    onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, custom: e.target.value } : x)))}
-                  />
-                )}
+              <div className="stake-id">
+                <span className="stake-dot" style={{ background: SEGMENT_COLORS[(i + 1) % SEGMENT_COLORS.length] }} />
+                <div className="stack" style={{ gap: 6, flex: 1 }}>
+                  <select
+                    value={r.who}
+                    onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, who: e.target.value } : x)))}
+                  >
+                    {options.map((o) => (
+                      <option key={o.key} value={o.key}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                  {r.who === "custom" && (
+                    <input
+                      className="mono"
+                      placeholder="0x…"
+                      value={r.custom}
+                      onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, custom: e.target.value } : x)))}
+                    />
+                  )}
+                </div>
               </div>
               <div className="row" style={{ gap: 4 }}>
                 %
@@ -352,9 +402,9 @@ export function CreateJob() {
                 />
               </div>
               <div className="row" style={{ gap: 4 }}>
-                <span className="small muted">{((Number(amount) * Number(r.percent)) / 100 || 0).toFixed(2)} USDC</span>
-                <button className="btn ghost sm" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
-                  <X size={16} />
+                <span className="small muted tabular">{((Number(amount) * Number(r.percent)) / 100 || 0).toFixed(2)} USDC</span>
+                <button className="btn ghost sm icon" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
+                  <X size={15} />
                 </button>
               </div>
             </div>
@@ -362,13 +412,36 @@ export function CreateJob() {
         </div>
 
         <div className="row">
-          <button className="btn secondary sm" onClick={() => setRows([...rows, { who: "custom", custom: "", percent: "0" }])}>
+          <button
+            type="button"
+            className="btn secondary sm"
+            onClick={() => setRows([...rows, { who: "custom", custom: "", percent: "0" }])}
+          >
             + {L("Çalışan ekle", "Add worker")}
           </button>
           <div className="spacer" />
-          <span className={`badge ${Math.abs(totalPct - 100) < 1e-9 ? "ok" : "warn"}`}>
+          <span className={`badge tabular ${Math.abs(totalPct - 100) < 1e-9 ? "ok" : "warn"}`}>
             {L(`Toplam %${totalPct}`, `Total ${totalPct}%`)}
           </span>
+        </div>
+
+        <div className="summary-box">
+          <div className="summary-row">
+            <span>{L("Toplam escrow", "Total escrow")}</span>
+            <b className="tabular">{Number(amount || 0).toFixed(2)} USDC</b>
+          </div>
+          <div className="summary-row">
+            <span>{L("Yaklaşık değer", "Estimated value")}</span>
+            <b className="tabular">
+              ≈ ₺{(Number(amount || 0) * tryPerUsdc).toLocaleString(locale(), { maximumFractionDigits: 0 })}
+            </b>
+          </div>
+          <div className="summary-row">
+            <span className="row" style={{ gap: 5 }}>
+              <Shield size={13} className="violet-ico" /> {L("Protokol ücreti", "Protocol fee")}
+            </span>
+            <b style={{ color: "var(--ok)" }}>0%</b>
+          </div>
         </div>
 
         {problems.length > 0 && (
@@ -379,7 +452,7 @@ export function CreateJob() {
           </div>
         )}
 
-        <AsyncButton className="btn" disabled={problems.length > 0} onClick={submit}>
+        <AsyncButton className="btn btn-lg" disabled={problems.length > 0} onClick={submit}>
           {L("İşi zincire yaz · JobEscrow aç", "Write job on-chain · deploy JobEscrow")}
         </AsyncButton>
       </section>
