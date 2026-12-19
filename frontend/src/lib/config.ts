@@ -15,7 +15,7 @@ export const IS_LOCAL = CHAIN_ID === HARDHAT_CHAIN_ID;
 export const NETWORK_NAME = IS_LOCAL ? "Hardhat Local" : "Monad Testnet";
 
 export const RPC_URL =
-  viteEnv.VITE_RPC_URL || (IS_LOCAL ? "http://127.0.0.1:8545" : "https://testnet-rpc.monad.xyz");
+  viteEnv.VITE_RPC_URL || (IS_LOCAL ? "http://127.0.0.1:8545" : "https://monad-testnet.drpc.org");
 
 export const EXPLORER_URL = IS_LOCAL ? "" : "https://testnet.monadvision.com";
 
@@ -32,6 +32,12 @@ export const IS_DEPLOYED = CONTRACT_ADDRESS !== "0x00000000000000000000000000000
 export const CURRENCY = "MON";
 export const MON_DECIMALS = 18;
 export const PRESENCE_WINDOW_SECS = 15 * 60;
+
+export const FEE_BPS = (deployments as { feeBps?: number }).feeBps ?? 500;
+export const FEE_PERCENT = FEE_BPS / 100;
+export const FEE_RECIPIENT = (
+  (deployments as { feeRecipient?: string }).feeRecipient || "0xB5eA74Cf4E0F47582D43945384Ac6567e0690F20"
+) as Address;
 
 export const explorerTx = (hash: string) =>
   EXPLORER_URL ? `${EXPLORER_URL}/tx/${hash}` : "";

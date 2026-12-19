@@ -33,7 +33,7 @@ import {
   saveCodes,
   saveReading,
 } from "../lib/codes.ts";
-import { CONTRACT_ADDRESS, explorerAddress } from "../lib/config.ts";
+import { CONTRACT_ADDRESS, explorerAddress, FEE_PERCENT, FEE_RECIPIENT } from "../lib/config.ts";
 import {
   acceptJob,
   ALERT_LEFT_AREA,
@@ -50,6 +50,7 @@ import {
   fromUnits,
   getEscrowMilestones,
   JobStatus,
+  netShareOf,
   presenceWindow,
   refundJob,
   releaseJob,
@@ -328,7 +329,12 @@ export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<v
       {job.status === JobStatus.Completed && myStake && myStake.released && (
         <div className="soft-note ok">
           <Check size={15} />
-          <span>{L(`${fromUnits(myStake.paid)} MON hesabında (%0 ücret).`, `${fromUnits(myStake.paid)} MON received (0% fee).`)}</span>
+          <span>
+            {L(
+              `${fromUnits(myStake.paid)} MON hesabında (%${FEE_PERCENT} komisyon düşüldü).`,
+              `${fromUnits(myStake.paid)} MON received (${FEE_PERCENT}% fee applied).`,
+            )}
+          </span>
           <div className="spacer" />
           <button type="button" className="btn soft sm btn-pill" onClick={() => goTo("ramp")}>
             {L("IBAN'a çek →", "Withdraw →")}
@@ -398,6 +404,10 @@ export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<v
               {L("Harita", "Map")} ({t.radiusM} m)
             </a>
             <span>·</span>
+            <span className="mono">
+              {L(`%${FEE_PERCENT} komisyon`, `${FEE_PERCENT}% fee`)} → {FEE_RECIPIENT.slice(0, 6)}…{FEE_RECIPIENT.slice(-4)}
+            </span>
+            <span>·</span>
             {tikLink ? (
               <a href={tikLink} target="_blank" rel="noreferrer" className="mono">
                 Tik {CONTRACT_ADDRESS.slice(0, 6)}… ↗
@@ -461,8 +471,10 @@ function describeEvent(a: Activity, nameOf: (addr: string) => string): string {
       return L("Saha kod hash'leri yazıldı", "Code hashes stored");
     case "CheckedIn":
       return L(`${who} Kod 1 ile geldi`, `${who} checked in`);
-    case "PaymentReleased":
-      return L(`${who} · ${amount} ödendi`, `${who} · ${amount} paid`);
+    case "PaymentReleased": {
+      const feeText = typeof a.data.fee === "bigint" && a.data.fee > 0n ? ` (+${fromUnits(a.data.fee)} fee)` : "";
+      return L(`${who} · ${amount} ödendi${feeText}`, `${who} · ${amount} paid${feeText}`);
+    }
     case "PresenceChecked":
       return a.data.present ? L(`Kod 2 · ${who} çalışıyor`, `Code 2 · ${who} present`) : L(`Kod 2 · ${who} yok bildirildi`, `Code 2 · ${who} absent`);
     case "LocationSubmitted":
@@ -592,8 +604,8 @@ function ContractorPanel({ job, signer, run }: { job: Job; signer: Signer; run: 
                 </div>
                 <p className="small muted" style={{ textAlign: "center", margin: 0 }}>
                   {L(
-                    `Okutulunca ${fromUnits(shareOf(job, openItem.s))} MON anında ödenir.`,
-                    `Scanning releases ${fromUnits(shareOf(job, openItem.s))} MON instantly.`,
+                    `Okutulunca ${fromUnits(netShareOf(shareOf(job, openItem.s)))} MON net anında ödenir (%${FEE_PERCENT} platform).`,
+                    `Scanning releases ${fromUnits(netShareOf(shareOf(job, openItem.s)))} MON net instantly (${FEE_PERCENT}% fee).`,
                   )}
                 </p>
               </>
@@ -664,7 +676,11 @@ function WorkerPanel({ job, me, signer, run }: { job: Job; me: Stakeholder; sign
         <div className="stack" style={{ gap: 8 }}>
           {camSupport !== "ok" && <div className="soft-note warn small">{cameraMessage(camSupport)}</div>}
           <button type="button" className="btn btn-pill btn-block" onClick={() => setScanning(true)}>
-            <ScanLine size={16} /> {L(`Gün Sonu QR Okut · ${fromUnits(shareOf(job, me))} MON Al`, `Scan QR · Claim ${fromUnits(shareOf(job, me))} MON`)}
+            <ScanLine size={16} />{" "}
+            {L(
+              `Gün Sonu QR Okut · ${fromUnits(netShareOf(shareOf(job, me)))} MON Net Al`,
+              `Scan QR · Claim ${fromUnits(netShareOf(shareOf(job, me)))} MON Net`,
+            )}
           </button>
           {demoCodes && (
             <AsyncButton

@@ -90,7 +90,7 @@ export function Ramp() {
       setHistory(loadRampHistory(signer.address));
       setMonInput("");
       await refreshBalances();
-      toast("ok", L(`₺${wQuote.netTry.toFixed(2)} IBAN'a gönderildi!`, `₺${wQuote.netTry.toFixed(2)} sent to IBAN!`), {
+      toast("ok", L(`₺${wQuote.netTry.toFixed(2)} çekim simülasyonu tamamlandı.`, `₺${wQuote.netTry.toFixed(2)} simulated withdrawal complete.`), {
         hash: tx.hash,
         latencyMs: tx.latencyMs,
         syncUsed: tx.syncUsed,
@@ -102,15 +102,6 @@ export function Ramp() {
 
   return (
     <div className="page-wide">
-      <div className="hero-clean compact">
-        <h1>TRY ⇄ MON</h1>
-        <p>
-          {L(
-            "Native MON üzerinde anında yükle, TR IBAN'a anında çek.",
-            "Top up native MON instantly and withdraw to a TR IBAN.",
-          )}
-        </p>
-      </div>
 
       <div className="two-col">
         <section className="card stack">
@@ -144,7 +135,7 @@ export function Ramp() {
 
           {depQuote && (
             <div className="quote-line">
-              <span>{L("Alacağın", "You get")}</span>
+              <span>{L("Alacağın", "Simulated payout")}</span>
               <b className="tabular">{depQuote.netMon.toFixed(4)} MON</b>
             </div>
           )}
@@ -228,15 +219,16 @@ export function Ramp() {
 
           {wQuote && (
             <div className="quote-line">
-              <span>{L("IBAN'a geçecek", "You get")}</span>
+              <span>{L("Simüle edilen tutar", "You get")}</span>
               <b className="tabular">
                 ₺{wQuote.netTry.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </b>
             </div>
           )}
 
+          <small>{L("MON yakım adresine gönderilir. IBAN’a para aktarılmaz. Örnek IBAN kullan.", "MON is sent to a burn address. No bank transfer occurs. Use a sample IBAN.")}</small>
           <AsyncButton className="btn btn-pill btn-lg btn-block" disabled={!wQuote || !ibanOk || tooMuch} onClick={doWithdraw}>
-            {L("TL Olarak Çek", "Withdraw as TRY")}
+            {L("Çekimi Simüle Et", "Simulate Withdrawal")}
           </AsyncButton>
         </section>
       </div>

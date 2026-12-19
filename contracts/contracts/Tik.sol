@@ -24,6 +24,10 @@ contract Tik {
     uint8 public constant ALERT_REPORTED_ABSENT = 1;
     uint8 public constant ALERT_LEFT_AREA = 2;
     uint256 public constant MAX_STAKEHOLDERS = 50;
+    uint16 public constant FEE_BPS = 500; // 5.00% hard-capped platform commission on payouts
+
+    address public owner;
+    address public feeRecipient;
 
     struct ShareInput {
         address account;
@@ -134,11 +138,13 @@ contract Tik {
     event CodesSet(uint256 indexed jobId, address indexed contractor);
     event CheckedIn(uint256 indexed jobId, address indexed worker, bool byArbiter);
     event PresenceChecked(uint256 indexed jobId, address indexed worker, bool present);
-    event PaymentReleased(uint256 indexed jobId, address indexed worker, uint96 amount, bool byArbiter);
+    event PaymentReleased(uint256 indexed jobId, address indexed worker, uint96 amount, uint96 fee, bool byArbiter);
     event LocationSubmitted(uint256 indexed jobId, address indexed worker, uint32 distanceM);
     event AlertRaised(uint256 indexed jobId, address indexed worker, uint8 kind, uint32 distanceM);
     event RefundRequested(uint256 indexed jobId, address indexed by);
     event JobClosed(uint256 indexed jobId, JobStatus status, uint96 disputedAmount);
+    event FeeRecipientUpdated(address indexed feeRecipient);
+    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);
 
     error JobNotFound();
     error InvalidShares();
@@ -159,6 +165,28 @@ contract Tik {
     error CodesNotSet();
     error PresenceWindowClosed();
     error InvalidWorkHours();
+    error InvalidFeeRecipient();
+
+    constructor(address feeRecipient_) {
+        if (feeRecipient_ == address(0)) revert InvalidFeeRecipient();
+        owner = msg.sender;
+        feeRecipient = feeRecipient_;
+    }
+
+    function setFeeRecipient(address next) external {
+        if (msg.sender != owner) revert Unauthorized();
+        if (next == address(0)) revert InvalidFeeRecipient();
+        feeRecipient = next;
+        emit FeeRecipientUpdated(next);
+    }
+
+    function transferOwnership(address next) external {
+        if (msg.sender != owner) revert Unauthorized();
+        if (next == address(0)) revert InvalidFeeRecipient();
+        address prev = owner;
+        owner = next;
+        emit OwnershipTransferred(prev, next);
+    }
 
     /// @notice Creates a job and deploys its own isolated JobEscrow contract.
     function createJob(JobTermsInput calldata terms) external returns (uint256 jobId) {
@@ -259,6 +287,8 @@ contract Tik {
             address(this),
             terms.client,
             terms.arbiter,
+            feeRecipient,
+            FEE_BPS,
             jobId,
             terms.totalAmount,
             receivers,
@@ -522,9 +552,9 @@ contract Tik {
             Stakeholder storage s = job.stakeholders[i];
             if (!s.released && !s.disputed) {
                 s.released = true;
-                s.paid = s.amount;
-                escrow.release(i);
-                emit PaymentReleased(jobId, s.account, s.amount, false);
+                (uint96 netAmount, uint96 feeAmount) = escrow.release(i);
+                s.paid = netAmount;
+                emit PaymentReleased(jobId, s.account, netAmount, feeAmount, false);
             }
             unchecked {
                 ++i;
@@ -551,9 +581,9 @@ contract Tik {
             if (!s.released && !s.disputed) {
                 if (s.account == job.contractor || s.arrived) {
                     s.released = true;
-                    s.paid = s.amount;
-                    escrow.release(i);
-                    emit PaymentReleased(jobId, s.account, s.amount, false);
+                    (uint96 netAmount, uint96 feeAmount) = escrow.release(i);
+                    s.paid = netAmount;
+                    emit PaymentReleased(jobId, s.account, netAmount, feeAmount, false);
                 } else {
                     s.disputed = true;
                     disputedTotal += s.amount;
@@ -670,10 +700,10 @@ contract Tik {
         if (s.released || s.disputed) revert AlreadyReleased();
 
         s.released = true;
-        s.paid = s.amount;
-        amount = s.amount;
+        (uint96 netAmount, uint96 feeAmount) = JobEscrow(job.escrow).release(idx);
+        s.paid = netAmount;
+        amount = netAmount;
 
-        JobEscrow(job.escrow).release(idx);
-        emit PaymentReleased(job.id, s.account, amount, byArbiter);
+        emit PaymentReleased(job.id, s.account, netAmount, feeAmount, byArbiter);
     }
 }

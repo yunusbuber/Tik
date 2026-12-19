@@ -2,7 +2,7 @@ import { formatEther, parseEther, type Address, type Hex } from "viem";
 import { JOB_ESCROW_ABI, TIK_ABI } from "./abi.ts";
 import { publicClient, sendContractTx, type Signer, type TxResult } from "./chain.ts";
 import { codeHexBytes } from "./codes.ts";
-import { CONTRACT_ADDRESS, IS_DEPLOYED, PRESENCE_WINDOW_SECS } from "./config.ts";
+import { CONTRACT_ADDRESS, FEE_BPS, IS_DEPLOYED, PRESENCE_WINDOW_SECS } from "./config.ts";
 import { L } from "./i18n.ts";
 
 export const JobStatus = {
@@ -113,6 +113,7 @@ const ERRORS: Record<string, [string, string]> = {
   ],
   OnlyArbiter: ["Yalnızca hakem dispute çözebilir", "Only the arbiter can resolve disputes"],
   InsufficientBalance: ["Yetersiz bakiye", "Insufficient balance"],
+  InvalidFeeRecipient: ["Komisyon adresi geçersiz (sıfır adres olamaz)", "Invalid fee recipient (cannot be zero address)"],
 };
 
 export function friendlyError(e: unknown): string {
@@ -137,6 +138,8 @@ export const fromUnits = (v: bigint, digits = 2): string => {
 };
 
 export const shareOf = (job: Job, s: Stakeholder) => s.amount || (job.terms.totalAmount * BigInt(s.shareBps)) / 10_000n;
+export const feeOf = (gross: bigint): bigint => (gross * BigInt(FEE_BPS)) / 10_000n;
+export const netShareOf = (gross: bigint): bigint => gross - feeOf(gross);
 
 export function presenceWindow(job: Job) {
   const start = Number(job.terms.workStart);

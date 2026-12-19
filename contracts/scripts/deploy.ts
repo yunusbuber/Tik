@@ -2,22 +2,30 @@ import hre from "hardhat";
 import fs from "node:fs";
 import path from "node:path";
 
+const DEFAULT_FEE_RECIPIENT = "0xB5eA74Cf4E0F47582D43945384Ac6567e0690F20";
+const FEE_BPS = 500;
+
 async function main() {
   const [deployer] = await hre.viem.getWalletClients();
   const publicClient = await hre.viem.getPublicClient();
   const chainId = await publicClient.getChainId();
   const network = hre.network.name;
 
+  const feeRecipient = (process.env.FEE_RECIPIENT?.trim() || DEFAULT_FEE_RECIPIENT) as `0x${string}`;
+
   console.log(`Deploying TIK to ${network} (chainId: ${chainId})`);
   console.log(`Deployer: ${deployer.account.address}`);
+  console.log(`Fee Recipient (5%): ${feeRecipient}`);
 
-  const tik = await hre.viem.deployContract("Tik");
+  const tik = await hre.viem.deployContract("Tik", [feeRecipient]);
   console.log(`Tik deployed at:  ${tik.address}`);
 
   const deployment = {
     chainId,
     network,
     tikAddress: tik.address,
+    feeRecipient,
+    feeBps: FEE_BPS,
     deployer: deployer.account.address,
     deployedAt: new Date().toISOString(),
   };

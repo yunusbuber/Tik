@@ -14,7 +14,7 @@ import {
   type Balances,
   type Signer,
 } from "./lib/chain.ts";
-import { CONTRACT_ADDRESS, explorerAddress, IS_LOCAL } from "./lib/config.ts";
+import { CONTRACT_ADDRESS, explorerAddress, IS_LOCAL, NETWORK_NAME } from "./lib/config.ts";
 import { friendlyError } from "./lib/contract.ts";
 import { getLang, L, setLang, subscribeLang } from "./lib/i18n.ts";
 import { TRY_PER_MON } from "./lib/ramp.ts";
@@ -41,6 +41,7 @@ function AppInner() {
     }
   });
   const [tab, setTab] = useState<Tab>("jobs");
+  useEffect(() => { if (tab !== "jobs") window.scrollTo(0, 0); }, [tab]);
   const [balances, setBalances] = useState<Balances | null>(null);
   const [lastTelemetry, setLastTelemetry] = useState<Telemetry | null>(null);
   const [jobsVersion, setJobsVersion] = useState(0);
@@ -170,71 +171,12 @@ function AppInner() {
 
   const contractLink = explorerAddress(CONTRACT_ADDRESS);
 
-  return (
-    <AppCtx.Provider value={ctx}>
-      {/* Floating Phantom-style Navbar */}
-      <header className="ph-nav-wrap">
-        <nav className="ph-nav">
-          <button type="button" className="ph-brand" onClick={() => setTab("jobs")} aria-label="TIK home">
-            <TikLogo tone="light" height={34} />
-          </button>
-
-          <div className="ph-nav-pill" role="tablist">
-            {(
-              [
-                ["jobs", L("İşler", "Jobs")],
-                ["create", L("Yeni İş", "New Job")],
-                ["ramp", "TRY ⇄ MON"],
-              ] as [Tab, string][]
-            ).map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                role="tab"
-                aria-selected={tab === k}
-                className={`ph-nav-item ${tab === k ? "active" : ""}`}
-                onClick={() => setTab(k)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <div className="ph-nav-right">
-            <button
-              type="button"
-              className="ph-circle-btn mono"
-              onClick={() => setLang(lang === "en" ? "tr" : "en")}
-              title={L("Switch to English", "Türkçe'ye geç")}
-            >
-              {lang === "en" ? "TR" : "EN"}
-            </button>
-
-            <span className="ph-speed-pill tabular" title="Monad confirmation latency">
-              <Zap size={12} />
-              {lastTelemetry ? `${lastTelemetry.latencyMs}ms` : "0.6s"}
-            </span>
-
-            {needsSetup ? (
-              <AsyncButton className="ph-cta-pill" onClick={prepareAll}>
-                <Sparkles size={14} />
-                <span>{L("Demo'yu Hazırla", "Set Up Demo")}</span>
-              </AsyncButton>
-            ) : (
-              <button type="button" className="ph-cta-pill tabular" onClick={() => setTab("ramp")}>
-                {balances ? `${Number(balances.mon).toFixed(2)} MON` : "TIK"}
-              </button>
-            )}
-          </div>
-        </nav>
-      </header>
-
-      {/* Single Unified Segmented Role Capsule */}
+  const dock = (
       <div className="ph-dock-wrap">
         <div className="ph-capsule">
           <span className="ph-cap-label">
             <span className="ph-live-dot" aria-hidden="true" />
-            {IS_LOCAL ? "LOCAL" : "MONAD"}
+            {NETWORK_NAME}
           </span>
 
           <div className="ph-cap-roles" role="radiogroup" aria-label={L("Aktif rol", "Active role")}>
@@ -307,9 +249,85 @@ function AppInner() {
           </div>
         </div>
       </div>
+  );
+
+  return (
+    <AppCtx.Provider value={ctx}>
+      {/* Floating Phantom-style Navbar */}
+      <header className="ph-nav-wrap sky-nav">
+        <nav className="ph-nav">
+          <button type="button" className="ph-brand" onClick={() => { setTab("jobs"); window.scrollTo(0, 0); }} aria-label="TIK home">
+            <TikLogo tone="light" height={34} />
+          </button>
+
+          <div className="ph-nav-pill" role="tablist">
+            {(
+              [
+                ["jobs", L("İşler", "Jobs")],
+                ["create", L("Yeni İş", "New Job")],
+                ["ramp", "TRY ⇄ MON"],
+              ] as [Tab, string][]
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={tab === k}
+                className={`ph-nav-item ${tab === k ? "active" : ""}`}
+                onClick={() => {
+                  setTab(k);
+                  if (k === "jobs") requestAnimationFrame(() => document.getElementById("jobs-list")?.scrollIntoView());
+                  else window.scrollTo(0, 0);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="ph-nav-right">
+            <button
+              type="button"
+              className="ph-circle-btn mono"
+              onClick={() => setLang(lang === "en" ? "tr" : "en")}
+              title={L("Switch to English", "Türkçe'ye geç")}
+            >
+              {lang === "en" ? "TR" : "EN"}
+            </button>
+
+            <span className="ph-speed-pill tabular" title="Monad confirmation latency">
+              <Zap size={12} />
+              {lastTelemetry ? `${lastTelemetry.latencyMs}ms` : "0.6s"}
+            </span>
+
+            {needsSetup ? (
+              <AsyncButton className="ph-cta-pill" onClick={prepareAll}>
+                <Sparkles size={14} />
+                <span>{L("Demo'yu Hazırla", "Set Up Demo")}</span>
+              </AsyncButton>
+            ) : (
+              <button type="button" className="ph-cta-pill tabular" onClick={() => setTab("ramp")}>
+                {balances ? `${Number(balances.mon).toFixed(2)} MON` : "TIK"}
+              </button>
+            )}
+          </div>
+        </nav>
+      </header>
 
       <main className="ph-main">
-        {tab === "jobs" && <Jobs />}
+        {tab !== "jobs" && (
+          <>
+            <div className="tool-heading">
+              <span className="ph-hero-eyebrow"><Zap size={16} fill="currentColor" /> {NETWORK_NAME}</span>
+              <h1>{tab === "create" ? L("Yeni iş oluştur", "Create a job") : "TRY ⇄ MON"}</h1>
+              <p>{tab === "create"
+                ? L("Payları belirle, tek tıkla iş sözleşmeni oluştur.", "Set each share and create your escrow in one click.")
+                : L("Demo modunda TL ve IBAN işlemleri simüle edilir.", "Demo mode simulates TRY payments and bank transfers.")}</p>
+            </div>
+            {dock}
+          </>
+        )}
+        {tab === "jobs" && <Jobs dock={dock} />}
         {tab === "create" && <CreateJob />}
         {tab === "ramp" && <Ramp />}
       </main>
@@ -318,7 +336,7 @@ function AppInner() {
         <TikMark size={24} />
         <span className="ph-foot-brand">TIK</span>
         <span className="dot">·</span>
-        <span>{L("Monad üzerinde izole JobEscrow · %0 komisyon", "Isolated JobEscrow on Monad · 0% fee")}</span>
+        <span>{L("Monad üzerinde izole JobEscrow · %5 komisyon", "Isolated JobEscrow on Monad · 5% fee")}</span>
         {contractLink && (
           <>
             <span className="dot">·</span>

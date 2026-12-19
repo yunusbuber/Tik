@@ -13,15 +13,17 @@ async function main() {
   const publicClient = await hre.viem.getPublicClient();
   const chainId = await publicClient.getChainId();
 
-  const [, client, contractor, arbiter, w1, w2] = wallets;
-  if (!w2) {
-    throw new Error("E2E script requires at least 6 signer accounts (use hardhat/localhost network).");
+  const [, client, contractor, arbiter, w1, w2, treasury] = wallets;
+  if (!treasury) {
+    throw new Error("E2E script requires at least 7 signer accounts (use hardhat/localhost network).");
   }
 
-  console.log(`\n=== TIK Monad E2E (Native MON, chainId: ${chainId}) ===`);
-  const tik = await hre.viem.deployContract("Tik");
+  console.log(`\n=== TIK Monad E2E (Native MON · 5% fee, chainId: ${chainId}) ===`);
+  const tik = await hre.viem.deployContract("Tik", [treasury.account.address]);
   console.log(`Tik: ${tik.address}`);
+  console.log(`Fee Recipient (5%): ${treasury.account.address}`);
 
+  const treasuryStart = await publicClient.getBalance({ address: treasury.account.address });
   const total = parseEther("2"); // 2 MON
   console.log(`1) Employer balance: ${formatEther(await publicClient.getBalance({ address: client.account.address }))} MON`);
 
@@ -97,28 +99,33 @@ async function main() {
   if (w1Before - w1AfterCode1 !== checkInGas) throw new Error("Code 1 must not move MON!");
   console.log(`6) w1 Code 1 checkIn -> arrived=true, payout=0 MON`);
 
-  // End-of-day QR (full share: 0.6 MON)
+  // End-of-day QR (95% net of 0.6 MON = +0.57 MON, 0.03 MON fee)
   const claimHash = await tik.write.claim([jobId, w1Qr], { account: w1.account });
   const claimReceipt = await publicClient.waitForTransactionReceipt({ hash: claimHash });
   const w1AfterQr = await publicClient.getBalance({ address: w1.account.address });
   const claimGas = claimReceipt.gasUsed * claimReceipt.effectiveGasPrice;
   const w1Gain = w1AfterQr - w1AfterCode1 + claimGas;
-  console.log(`7) w1 end-of-day QR claim -> +${formatEther(w1Gain)} MON (0% fee)`);
+  console.log(`7) w1 end-of-day QR claim -> +${formatEther(w1Gain)} MON (5% fee -> treasury)`);
 
-  // Deadline: w2 is a no-show -> disputed -> arbiter refunds client
+  // Deadline: w2 is a no-show -> disputed -> arbiter refunds client (0% fee on refunds)
   if (chainId === 31337) {
     await time.increaseTo(deadline);
   }
   const contractorBefore = await publicClient.getBalance({ address: contractor.account.address });
   await tik.write.releaseAfterDeadline([jobId], { account: w1.account });
   const contractorAfter = await publicClient.getBalance({ address: contractor.account.address });
-  console.log(`8) releaseAfterDeadline -> contractor +${formatEther(contractorAfter - contractorBefore)} MON`);
+  console.log(`8) releaseAfterDeadline -> contractor +${formatEther(contractorAfter - contractorBefore)} MON (95% net)`);
+
+  const treasuryAfterPayouts = await publicClient.getBalance({ address: treasury.account.address });
+  console.log(
+    `   Treasury fee collected (5% of 1.4 MON) = +${formatEther(treasuryAfterPayouts - treasuryStart)} MON`,
+  );
 
   const escrow = await hre.viem.getContractAt("JobEscrow", job.escrow);
   const clientBefore = await publicClient.getBalance({ address: client.account.address });
   await escrow.write.resolveDispute([2n, client.account.address], { account: arbiter.account });
   const clientRefunded = (await publicClient.getBalance({ address: client.account.address })) - clientBefore;
-  console.log(`9) Arbiter resolved w2 dispute -> client refunded +${formatEther(clientRefunded)} MON`);
+  console.log(`9) Arbiter resolved w2 dispute -> client refunded +${formatEther(clientRefunded)} MON (0% fee on refund)`);
   console.log(`   Final escrow balance = ${formatEther(await publicClient.getBalance({ address: job.escrow }))} MON\n`);
 }
 

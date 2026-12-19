@@ -9,10 +9,14 @@ const CODE_ARRIVAL = 0;
 const CODE_FINAL = 1;
 const ALERT_REPORTED_ABSENT = 1;
 const ALERT_LEFT_AREA = 2;
+const FEE_BPS = 500n; // 5%
 const TOTAL = parseEther("1"); // 1 MON
 const CONTRACTOR_SHARE = parseEther("0.5"); // 50%
 const W1_SHARE = parseEther("0.32"); // 32%
 const W2_SHARE = parseEther("0.18"); // 18%
+
+const feeOf = (amt: bigint) => (amt * FEE_BPS) / 10_000n;
+const netOf = (amt: bigint) => amt - feeOf(amt);
 
 function makeCode(stakeholderIdx: number, kind: number, tag = 0): Hex {
   return stringToHex(`S${stakeholderIdx}-K${kind}-T${tag}-SECRET`);
@@ -33,12 +37,12 @@ function buildCommitments(count: number, tag = 0): Hex[] {
   return out;
 }
 
-describe("TIK (Monad EVM · Native MON)", function () {
+describe("TIK (Monad EVM · Native MON · 5% Fee)", function () {
   async function deployFixture() {
-    const [deployer, client, contractor, arbiter, w1, w2, stranger] = await hre.viem.getWalletClients();
+    const [deployer, client, contractor, arbiter, w1, w2, stranger, treasury] = await hre.viem.getWalletClients();
     const publicClient = await hre.viem.getPublicClient();
 
-    const tik = await hre.viem.deployContract("Tik");
+    const tik = await hre.viem.deployContract("Tik", [treasury.account.address]);
 
     const now = BigInt(await time.latest());
     const workStart = now;
@@ -102,6 +106,7 @@ describe("TIK (Monad EVM · Native MON)", function () {
       w1,
       w2,
       stranger,
+      treasury,
       publicClient,
       tik,
       workStart,
@@ -129,12 +134,40 @@ describe("TIK (Monad EVM · Native MON)", function () {
     expect(getAddress(await escrow.read.controller())).to.equal(getAddress(f.tik.address));
     expect(getAddress(await escrow.read.client())).to.equal(getAddress(f.client.account.address));
     expect(getAddress(await escrow.read.arbiter())).to.equal(getAddress(f.arbiter.account.address));
+    expect(getAddress(await escrow.read.feeRecipient())).to.equal(getAddress(f.treasury.account.address));
+    expect(await escrow.read.feeBps()).to.equal(500);
     expect(milestones[0].amount).to.equal(CONTRACTOR_SHARE);
     expect(getAddress(milestones[0].receiver)).to.equal(getAddress(f.contractor.account.address));
     expect(milestones[1].amount).to.equal(W1_SHARE);
     expect(getAddress(milestones[1].receiver)).to.equal(getAddress(f.w1.account.address));
     expect(milestones[2].amount).to.equal(W2_SHARE);
     expect(getAddress(milestones[2].receiver)).to.equal(getAddress(f.w2.account.address));
+  });
+
+  it("routes 5% platform fee on payouts and lets owner rotate feeRecipient", async () => {
+    const f = await loadFixture(deployFixture);
+    expect(await f.tik.read.FEE_BPS()).to.equal(500);
+    expect(getAddress(await f.tik.read.feeRecipient())).to.equal(getAddress(f.treasury.account.address));
+
+    await expect(
+      f.tik.write.setFeeRecipient([f.stranger.account.address], { account: f.stranger.account }),
+    ).to.be.rejectedWith("Unauthorized");
+
+    await expect(
+      f.tik.write.setFeeRecipient([zeroAddress], { account: f.deployer.account }),
+    ).to.be.rejectedWith("InvalidFeeRecipient");
+
+    await f.tik.write.setFeeRecipient([f.stranger.account.address], { account: f.deployer.account });
+    expect(getAddress(await f.tik.read.feeRecipient())).to.equal(getAddress(f.stranger.account.address));
+
+    const jobId = await f.createFundedJob();
+    const job = await f.tik.read.getJob([jobId]);
+    const escrow = await f.escrowAt(job.escrow);
+    expect(getAddress(await escrow.read.feeRecipient())).to.equal(getAddress(f.stranger.account.address));
+
+    const newRecipientBefore = await f.balanceOf(f.stranger.account.address);
+    await f.tik.write.completeAndSplit([jobId], { account: f.client.account });
+    expect((await f.balanceOf(f.stranger.account.address)) - newRecipientBefore).to.equal(feeOf(TOTAL));
   });
 
   it("anti-fraud: deposit reverts until every worker accepts their own share", async () => {
@@ -188,7 +221,7 @@ describe("TIK (Monad EVM · Native MON)", function () {
     expect((await f.tik.read.getJob([jobId])).status).to.equal(0);
   });
 
-  it("happy path pays everyone atomically in ONE transaction with 0% fee", async () => {
+  it("happy path pays everyone atomically in ONE transaction with 5% fee to treasury", async () => {
     const f = await loadFixture(deployFixture);
     const jobId = await f.createFundedJob();
     const job = await f.tik.read.getJob([jobId]);
@@ -199,12 +232,14 @@ describe("TIK (Monad EVM · Native MON)", function () {
     const contBefore = await f.balanceOf(f.contractor.account.address);
     const w1Before = await f.balanceOf(f.w1.account.address);
     const w2Before = await f.balanceOf(f.w2.account.address);
+    const treasuryBefore = await f.balanceOf(f.treasury.account.address);
 
     await f.tik.write.completeAndSplit([jobId], { account: f.client.account });
 
-    expect((await f.balanceOf(f.contractor.account.address)) - contBefore).to.equal(CONTRACTOR_SHARE);
-    expect((await f.balanceOf(f.w1.account.address)) - w1Before).to.equal(W1_SHARE);
-    expect((await f.balanceOf(f.w2.account.address)) - w2Before).to.equal(W2_SHARE);
+    expect((await f.balanceOf(f.contractor.account.address)) - contBefore).to.equal(netOf(CONTRACTOR_SHARE));
+    expect((await f.balanceOf(f.w1.account.address)) - w1Before).to.equal(netOf(W1_SHARE));
+    expect((await f.balanceOf(f.w2.account.address)) - w2Before).to.equal(netOf(W2_SHARE));
+    expect((await f.balanceOf(f.treasury.account.address)) - treasuryBefore).to.equal(feeOf(TOTAL));
     expect(await f.balanceOf(job.escrow)).to.equal(0n);
     expect((await f.tik.read.getJob([jobId])).status).to.equal(3); // Completed
   });
@@ -229,17 +264,20 @@ describe("TIK (Monad EVM · Native MON)", function () {
     );
   });
 
-  it("End-of-day QR releases full share once and prevents double payment on close", async () => {
+  it("End-of-day QR releases net share once (5% fee) and prevents double payment on close", async () => {
     const f = await loadFixture(deployFixture);
     const jobId = await f.createFundedJob();
 
     await f.tik.write.checkIn([jobId, makeCode(1, CODE_ARRIVAL)], { account: f.w1.account });
     const w1BeforeClaim = await f.balanceOf(f.w1.account.address);
+    const treasuryBeforeClaim = await f.balanceOf(f.treasury.account.address);
     const hash = await f.tik.write.claim([jobId, makeCode(1, CODE_FINAL)], { account: f.w1.account });
     const gas = await f.gasCostOf(hash);
     const w1AfterClaim = await f.balanceOf(f.w1.account.address);
 
-    expect(w1AfterClaim - w1BeforeClaim + gas).to.equal(W1_SHARE);
+    expect(w1AfterClaim - w1BeforeClaim + gas).to.equal(netOf(W1_SHARE));
+    expect((await f.balanceOf(f.treasury.account.address)) - treasuryBeforeClaim).to.equal(feeOf(W1_SHARE));
+
     await expect(f.tik.write.claim([jobId, makeCode(1, CODE_FINAL)], { account: f.w1.account })).to.be.rejectedWith(
       "AlreadyReleased",
     );
@@ -247,11 +285,15 @@ describe("TIK (Monad EVM · Native MON)", function () {
     const w1BeforeClose = await f.balanceOf(f.w1.account.address);
     const contBefore = await f.balanceOf(f.contractor.account.address);
     const w2Before = await f.balanceOf(f.w2.account.address);
+    const treasuryBeforeClose = await f.balanceOf(f.treasury.account.address);
     await f.tik.write.completeAndSplit([jobId], { account: f.client.account });
 
     expect(await f.balanceOf(f.w1.account.address)).to.equal(w1BeforeClose);
-    expect((await f.balanceOf(f.contractor.account.address)) - contBefore).to.equal(CONTRACTOR_SHARE);
-    expect((await f.balanceOf(f.w2.account.address)) - w2Before).to.equal(W2_SHARE);
+    expect((await f.balanceOf(f.contractor.account.address)) - contBefore).to.equal(netOf(CONTRACTOR_SHARE));
+    expect((await f.balanceOf(f.w2.account.address)) - w2Before).to.equal(netOf(W2_SHARE));
+    expect((await f.balanceOf(f.treasury.account.address)) - treasuryBeforeClose).to.equal(
+      feeOf(CONTRACTOR_SHARE) + feeOf(W2_SHARE),
+    );
   });
 
   it("End-of-day QR alone also marks worker arrived", async () => {
@@ -266,7 +308,7 @@ describe("TIK (Monad EVM · Native MON)", function () {
     const w2 = (await f.tik.read.getJob([jobId])).stakeholders[2];
     expect(w2.arrived).to.equal(true);
     expect(w2.released).to.equal(true);
-    expect(w2After - w2Before + gas).to.equal(W2_SHARE);
+    expect(w2After - w2Before + gas).to.equal(netOf(W2_SHARE));
   });
 
   it("rejects wrong, foreign, or swapped codes", async () => {
@@ -316,7 +358,7 @@ describe("TIK (Monad EVM · Native MON)", function () {
     ).to.be.rejectedWith("InvalidCode");
     await f.tik.write.checkIn([jobId, makeCode(2, CODE_ARRIVAL, 9)], { account: f.w2.account });
     expect((await f.tik.read.getJob([jobId])).stakeholders[2].arrived).to.equal(true);
-    expect(w1After - w1Before + gas).to.equal(W1_SHARE);
+    expect(w1After - w1Before + gas).to.equal(netOf(W1_SHARE));
   });
 
   it("Code 2 roll call enforces midpoint window, flags only absent workers, and moves no money", async () => {
@@ -386,17 +428,17 @@ describe("TIK (Monad EVM · Native MON)", function () {
 
     const w2Before = await f.balanceOf(f.w2.account.address);
     await f.tik.write.arbiterRelease([jobId, f.w2.account.address], { account: f.arbiter.account });
-    expect((await f.balanceOf(f.w2.account.address)) - w2Before).to.equal(W2_SHARE);
+    expect((await f.balanceOf(f.w2.account.address)) - w2Before).to.equal(netOf(W2_SHARE));
 
     const w1BeforeDeadline = await f.balanceOf(f.w1.account.address);
     const contBefore = await f.balanceOf(f.contractor.account.address);
     await time.increaseTo(f.deadline);
     await f.tik.write.releaseAfterDeadline([jobId], { account: f.stranger.account });
-    expect((await f.balanceOf(f.w1.account.address)) - w1BeforeDeadline).to.equal(W1_SHARE);
-    expect((await f.balanceOf(f.contractor.account.address)) - contBefore).to.equal(CONTRACTOR_SHARE);
+    expect((await f.balanceOf(f.w1.account.address)) - w1BeforeDeadline).to.equal(netOf(W1_SHARE));
+    expect((await f.balanceOf(f.contractor.account.address)) - contBefore).to.equal(netOf(CONTRACTOR_SHARE));
   });
 
-  it("deadline pays arrived workers, disputes no-shows, and arbiter refunds client", async () => {
+  it("deadline pays arrived workers (5% fee), disputes no-shows, and refunds client (0% fee)", async () => {
     const f = await loadFixture(deployFixture);
     const jobId = await f.createFundedJob();
     const jobBefore = await f.tik.read.getJob([jobId]);
@@ -409,23 +451,29 @@ describe("TIK (Monad EVM · Native MON)", function () {
     const w1Before = await f.balanceOf(f.w1.account.address);
     const contBefore = await f.balanceOf(f.contractor.account.address);
     const w2Before = await f.balanceOf(f.w2.account.address);
+    const treasuryBefore = await f.balanceOf(f.treasury.account.address);
 
     await time.increaseTo(f.deadline);
     await f.tik.write.releaseAfterDeadline([jobId], { account: f.stranger.account });
 
-    expect((await f.balanceOf(f.w1.account.address)) - w1Before).to.equal(W1_SHARE);
-    expect((await f.balanceOf(f.contractor.account.address)) - contBefore).to.equal(CONTRACTOR_SHARE);
+    expect((await f.balanceOf(f.w1.account.address)) - w1Before).to.equal(netOf(W1_SHARE));
+    expect((await f.balanceOf(f.contractor.account.address)) - contBefore).to.equal(netOf(CONTRACTOR_SHARE));
     expect(await f.balanceOf(f.w2.account.address)).to.equal(w2Before);
+    expect((await f.balanceOf(f.treasury.account.address)) - treasuryBefore).to.equal(
+      feeOf(W1_SHARE) + feeOf(CONTRACTOR_SHARE),
+    );
 
     const escrow = await f.escrowAt(jobBefore.escrow);
     const ms = await escrow.read.getMilestones();
     expect(ms[2].disputed).to.equal(true);
 
     const clientBefore = await f.balanceOf(f.client.account.address);
+    const treasuryBeforeRefund = await f.balanceOf(f.treasury.account.address);
     await escrow.write.resolveDispute([2n, f.client.account.address], { account: f.arbiter.account });
     const clientAfter = await f.balanceOf(f.client.account.address);
 
-    expect(clientAfter - clientBefore).to.equal(W2_SHARE);
+    expect(clientAfter - clientBefore).to.equal(W2_SHARE); // 0% fee on refund!
+    expect(await f.balanceOf(f.treasury.account.address)).to.equal(treasuryBeforeRefund);
     expect(await f.balanceOf(jobBefore.escrow)).to.equal(0n);
   });
 
@@ -453,7 +501,7 @@ describe("TIK (Monad EVM · Native MON)", function () {
     expect(ms[1].released).to.equal(true);
     expect(ms[1].disputed).to.equal(false);
     expect(ms[2].disputed).to.equal(true);
-    expect(w1After - w1Before + gas).to.equal(W1_SHARE);
+    expect(w1After - w1Before + gas).to.equal(netOf(W1_SHARE));
   });
 
   it("rejects invalid jobs, assigns rounding dust to contractor, and blocks post-close actions", async () => {

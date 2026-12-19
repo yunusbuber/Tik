@@ -1,7 +1,7 @@
-import { ArrowRight, Check, Lock, Plus, RefreshCw, ShieldCheck, Sparkles, Zap } from "lucide-react";
+import { ArrowRight, Check, Plus, RefreshCw, Sparkles, Zap } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useApp } from "../app-context.tsx";
-import { IS_DEPLOYED } from "../lib/config.ts";
+import { IS_DEPLOYED, NETWORK_NAME } from "../lib/config.ts";
 import { friendlyError, JobStatus, listJobs, type Job } from "../lib/contract.ts";
 import { L } from "../lib/i18n.ts";
 import { JobCard } from "./JobCard.tsx";
@@ -9,7 +9,7 @@ import { AsyncButton, TikMark } from "./ui.tsx";
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-export function Jobs() {
+export function Jobs({ dock }: { dock: React.ReactNode }) {
   const { signer, activeKey, selectRole, demo, jobsVersion, goTo, needsSetup, prepareAll, nameOf } = useApp();
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [onlyMine, setOnlyMine] = useState(false);
@@ -128,8 +128,8 @@ export function Jobs() {
       }
     } else if (latest.status === JobStatus.Completed) {
       heroHint = L(
-        "İş tamamlandı! Kazancını TRY ⇄ MON sekmesinden IBAN'a çekebilirsin.",
-        "Job complete! Withdraw earned MON to a TR IBAN anytime.",
+        "İş tamamlandı! TRY ⇄ MON sekmesinden çekimi simüle edebilirsin.",
+        "Job complete! Simulate a withdrawal in TRY ⇄ MON.",
       );
       heroCta = "TRY ⇄ MON →";
       heroAction = () => goTo("ramp");
@@ -140,19 +140,15 @@ export function Jobs() {
 
   return (
     <div className="ph-stack-page">
-      {/* Studio-grade Dark Architectural Hero Stage */}
       <section className="ph-hero-stage">
-        <div className="ph-hero-ambient" aria-hidden="true" />
-        <div className="ph-hero-grid" aria-hidden="true" />
-
         <div className="ph-hero-content">
           <span className="ph-hero-eyebrow">
-            <Zap size={12} /> {L("Monad üzerinde anında iş ödemesi", "Built on Monad · 0.6s Finality · 0% Fee")}
+            <Zap size={16} fill="currentColor" /> {NETWORK_NAME} · {L("%5 komisyon", "5% fee")}
           </span>
           <h1 className="ph-hero-title">
-            {L("Kısa işlerde tık diye,", "Your home for instant,")}
+            {L("İşini bitir,", "Gig payments,")}
             <br />
-            {L("aracısız ödeme.", "trust-free gig pay.")}
+            {L("tık diye kazan.", "in a tick.")}
           </h1>
           <p className="ph-hero-sub">{heroHint}</p>
 
@@ -169,17 +165,7 @@ export function Jobs() {
           )}
         </div>
 
-        <div className="ph-hero-trust">
-          <span>
-            <Lock size={12} /> {L("İzole JobEscrow", "Isolated JobEscrow")}
-          </span>
-          <span className="sep">·</span>
-          <span>
-            <ShieldCheck size={12} /> {L("Çalışan imzalı pay", "Worker-signed shares")}
-          </span>
-          <span className="sep">·</span>
-          <span className="mono">eth_sendRawTransactionSync</span>
-        </div>
+        <img className="sky-wallet" src="/flight.svg" alt="" />
       </section>
 
       {/* Authentic TIK 3-Card Solid-Fill Showcase (#AB9FF2, #1C1C1C, #E9E8EA) */}
@@ -206,7 +192,7 @@ export function Jobs() {
                 <i style={{ width: "30%", background: "#2DD4A0" }} />
                 <i style={{ width: "30%", background: "#60A5FA" }} />
               </div>
-              <div className="ph-mini-sub">40% · 30% · 30% · {L("%0 ücret", "0% fee")}</div>
+              <div className="ph-mini-sub">40% · 30% · 30% · {L("%5 platform", "5% fee")}</div>
             </div>
           </div>
 
@@ -246,15 +232,15 @@ export function Jobs() {
               <div className="ph-receipt-rows">
                 <div>
                   <span>{L("İhaleci", "Lead")}</span>
-                  <b className="tabular">0.40 MON</b>
+                  <b className="tabular">0.38 MON</b>
                 </div>
                 <div>
                   <span>{L("Çalışanlar", "Crew")}</span>
-                  <b className="tabular">0.60 MON</b>
+                  <b className="tabular">0.57 MON</b>
                 </div>
                 <div>
-                  <span>{L("Komisyon", "Fee")}</span>
-                  <b style={{ color: "#059669" }}>0.00 MON</b>
+                  <span>{L("Platform (%5)", "Platform (5%)")}</span>
+                  <b className="tabular" style={{ color: "#3c315b" }}>0.05 MON</b>
                 </div>
               </div>
             </div>
@@ -264,6 +250,7 @@ export function Jobs() {
 
       {/* Jobs Section */}
       <section id="jobs-list" className="ph-jobs-section">
+        {dock}
         <div className="ph-section-head">
           <div className="row" style={{ gap: 10 }}>
             <h2>{L("İşler", "Jobs")}</h2>

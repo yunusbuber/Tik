@@ -107,10 +107,6 @@ export function CreateJob() {
 
   return (
     <div className="page-form">
-      <div className="hero-clean compact">
-        <h1>{L("Yeni iş oluştur", "Create a job")}</h1>
-        <p>{L("Payları belirle, tek tıkla izole kontratını aç.", "Set shares and deploy an isolated escrow in one click.")}</p>
-      </div>
 
       <section className="card form-card stack-lg">
         <div className="two-col">
@@ -130,7 +126,8 @@ export function CreateJob() {
               ))}
             </div>
             <span className="small muted">
-              ≈ ₺{(Number(amount || 0) * tryPerMon).toLocaleString(locale(), { maximumFractionDigits: 0 })} · {L("%0 komisyon", "0% fee")}
+              ≈ ₺{(Number(amount || 0) * tryPerMon).toLocaleString(locale(), { maximumFractionDigits: 0 })} ·{" "}
+              {L("%5 platform komisyonu · ekibe net %95", "5% platform fee · 95% net to team")}
             </span>
           </label>
 
@@ -175,7 +172,9 @@ export function CreateJob() {
                 <input inputMode="decimal" value={contractorPct} onChange={(e) => setContractorPct(e.target.value.replace(",", "."))} />
                 <span>%</span>
               </div>
-              <span className="stake-val tabular muted small">{((Number(amount) * Number(contractorPct)) / 100 || 0).toFixed(2)} MON</span>
+              <span className="stake-val tabular muted small">
+                {((Number(amount) * 0.95 * Number(contractorPct)) / 100 || 0).toFixed(2)} MON net
+              </span>
             </div>
 
             {rows.map((r, i) => (

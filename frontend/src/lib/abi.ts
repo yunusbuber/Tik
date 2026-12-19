@@ -2,6 +2,8 @@ export const JOB_ESCROW_ABI = [
   { type: "function", name: "client", inputs: [], outputs: [{ type: "address" }], stateMutability: "view" },
   { type: "function", name: "arbiter", inputs: [], outputs: [{ type: "address" }], stateMutability: "view" },
   { type: "function", name: "controller", inputs: [], outputs: [{ type: "address" }], stateMutability: "view" },
+  { type: "function", name: "feeRecipient", inputs: [], outputs: [{ type: "address" }], stateMutability: "view" },
+  { type: "function", name: "feeBps", inputs: [], outputs: [{ type: "uint16" }], stateMutability: "view" },
   { type: "function", name: "funded", inputs: [], outputs: [{ type: "bool" }], stateMutability: "view" },
   {
     type: "function",
@@ -46,6 +48,9 @@ export const JOB_ESCROW_ABI = [
 
 export const TIK_ABI = [
   { type: "function", name: "jobCount", inputs: [], outputs: [{ type: "uint256" }], stateMutability: "view" },
+  { type: "function", name: "FEE_BPS", inputs: [], outputs: [{ type: "uint16" }], stateMutability: "view" },
+  { type: "function", name: "feeRecipient", inputs: [], outputs: [{ type: "address" }], stateMutability: "view" },
+  { type: "function", name: "owner", inputs: [], outputs: [{ type: "address" }], stateMutability: "view" },
   {
     type: "function",
     name: "presenceWindow",
@@ -336,6 +341,7 @@ export const TIK_ABI = [
       { name: "jobId", type: "uint256", indexed: true },
       { name: "worker", type: "address", indexed: true },
       { name: "amount", type: "uint96", indexed: false },
+      { name: "fee", type: "uint96", indexed: false },
       { name: "byArbiter", type: "bool", indexed: false },
     ],
   },
@@ -394,4 +400,5 @@ export const TIK_ABI = [
   { type: "error", name: "CodesNotSet", inputs: [] },
   { type: "error", name: "PresenceWindowClosed", inputs: [] },
   { type: "error", name: "InvalidWorkHours", inputs: [] },
+  { type: "error", name: "InvalidFeeRecipient", inputs: [] },
 ] as const;
