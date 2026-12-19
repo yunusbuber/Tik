@@ -1,0 +1,6 @@
+<svg width="240" height="80" viewBox="0 0 240 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="240" height="80" rx="22" fill="#3C315B"/>
+  <text x="120" y="56" text-anchor="middle" font-family="Plus Jakarta Sans, Inter, Arial, sans-serif" font-weight="800" font-size="52" letter-spacing="8" fill="#FFFDF8">TIK</text>
+  <line x1="28" y1="8" x2="212" y2="72" stroke="#3C315B" stroke-width="11" stroke-linecap="round"/>
+  <line x1="28" y1="8" x2="212" y2="72" stroke="#AB9FF2" stroke-width="5.5" stroke-linecap="round"/>
+</svg>

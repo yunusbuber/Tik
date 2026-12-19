@@ -4,7 +4,7 @@ import { AppCtx, type AppState, type Tab, type Telemetry } from "./app-context.t
 import { CreateJob } from "./components/CreateJob.tsx";
 import { Jobs } from "./components/Jobs.tsx";
 import { Ramp } from "./components/Ramp.tsx";
-import { AsyncButton, CopyButton, MonadLogo, RoleIcon, useToast } from "./components/ui.tsx";
+import { AsyncButton, CopyButton, RoleIcon, TikLogo, TikMark, useToast } from "./components/ui.tsx";
 import {
   connectEvmWallet,
   getBalances,
@@ -123,7 +123,7 @@ function AppInner() {
           await faucetUsdc(client, client.address, "1000");
         }
       }
-      toast("ok", L("Hazır! Gas + 1000 Test USDC tanımlandı.", "Ready! Gas + 1000 Test USDC funded."));
+      toast("ok", L("Hazır! Gas + 1000 Test USDC yüklendi.", "Ready! Gas + 1000 Test USDC funded."));
     } catch (e) {
       toast("err", friendlyError(e));
     } finally {
@@ -161,18 +161,14 @@ function AppInner() {
 
   return (
     <AppCtx.Provider value={ctx}>
-      <div className="bg-glow" aria-hidden="true" />
-
-      {/* Phantom-style airy floating top navbar */}
-      <header className="nav-wrap">
-        <nav className="nav">
-          <button type="button" className="brand" onClick={() => setTab("jobs")}>
-            <MonadLogo size={32} />
-            <span className="brand-name">TIK</span>
-            <span className="brand-tag">Monad</span>
+      {/* Exact Phantom.com-style floating navbar */}
+      <header className="ph-nav-wrap">
+        <nav className="ph-nav">
+          <button type="button" className="ph-brand" onClick={() => setTab("jobs")}>
+            <TikLogo tone="light" height={34} />
           </button>
 
-          <div className="nav-tabs" role="tablist">
+          <div className="ph-nav-pill" role="tablist">
             {(
               [
                 ["jobs", L("İşler", "Jobs")],
@@ -185,7 +181,7 @@ function AppInner() {
                 type="button"
                 role="tab"
                 aria-selected={tab === k}
-                className={`nav-tab ${tab === k ? "active" : ""}`}
+                className={`ph-nav-item ${tab === k ? "active" : ""}`}
                 onClick={() => setTab(k)}
               >
                 {label}
@@ -193,26 +189,39 @@ function AppInner() {
             ))}
           </div>
 
-          <div className="nav-right">
-            <span className="speed-pill tabular" title="Monad synchronous receipt">
+          <div className="ph-nav-right">
+            <button
+              type="button"
+              className="ph-circle-btn mono"
+              onClick={() => setLang(lang === "en" ? "tr" : "en")}
+              title={L("Switch to English", "Türkçe'ye geç")}
+            >
+              {lang === "en" ? "TR" : "EN"}
+            </button>
+
+            <span className="ph-speed-pill tabular" title="Monad finality">
               <Zap size={12} />
-              {lastTelemetry ? `${lastTelemetry.latencyMs} ms` : "0.6s"}
+              {lastTelemetry ? `${lastTelemetry.latencyMs}ms` : "0.6s"}
             </span>
-            <div className="lang" role="group" aria-label="Language">
-              {(["tr", "en"] as const).map((l) => (
-                <button key={l} type="button" className={lang === l ? "active" : ""} onClick={() => setLang(l)}>
-                  {l.toUpperCase()}
-                </button>
-              ))}
-            </div>
+
+            {needsSetup ? (
+              <AsyncButton className="ph-cta-pill" onClick={prepareAll}>
+                <Sparkles size={14} />
+                <span>{L("Demo'yu Hazırla", "Set Up Demo")}</span>
+              </AsyncButton>
+            ) : (
+              <button type="button" className="ph-cta-pill tabular" onClick={() => setTab("ramp")}>
+                {balances ? `${Number(balances.usdc).toFixed(2)} USDC` : "TIK"}
+              </button>
+            )}
           </div>
         </nav>
       </header>
 
-      {/* Single clean Role & Balance pill dock (no duplicate headers!) */}
-      <div className="dock-wrap">
-        <div className="dock">
-          <div className="role-pills" role="radiogroup" aria-label={L("Aktif rol", "Active role")}>
+      {/* Single ultra-clean role switcher pill bar */}
+      <div className="ph-dock-wrap">
+        <div className="ph-dock">
+          <div className="ph-role-group" role="radiogroup" aria-label={L("Aktif rol", "Active role")}>
             {roles.map((r) => {
               const active = activeKey === r.key;
               return (
@@ -221,7 +230,7 @@ function AppInner() {
                   type="button"
                   role="radio"
                   aria-checked={active}
-                  className={`rpill ${active ? "active" : ""}`}
+                  className={`ph-role-pill ${active ? "active" : ""}`}
                   onClick={() => selectRole(r.key)}
                 >
                   <RoleIcon role={r.key} size={14} />
@@ -233,7 +242,7 @@ function AppInner() {
             {wallet ? (
               <button
                 type="button"
-                className={`rpill ${activeKey === "wallet" ? "active" : ""}`}
+                className={`ph-role-pill ${activeKey === "wallet" ? "active" : ""}`}
                 onClick={() => selectRole("wallet")}
               >
                 <Wallet size={14} />
@@ -241,13 +250,13 @@ function AppInner() {
               </button>
             ) : (
               <AsyncButton
-                className="rpill connect"
+                className="ph-role-pill connect"
                 onClick={async () => {
                   try {
                     const w = await connectEvmWallet();
                     setWallet(w);
                     selectRole("wallet");
-                    toast("ok", `${L("Cüzdan bağlandı", "Connected")}: ${shortAddr(w.address)}`);
+                    toast("ok", `${L("Bağlandı", "Connected")}: ${shortAddr(w.address)}`);
                   } catch (e) {
                     toast("err", friendlyError(e));
                   }
@@ -259,23 +268,15 @@ function AppInner() {
             )}
           </div>
 
-          <div className="bal-pill">
+          <div className="ph-wallet-chip">
             {setupMsg ? (
               <span className="row" style={{ gap: 6, fontSize: 12 }}>
                 <span className="spinner" /> {setupMsg}
               </span>
-            ) : needsSetup ? (
-              <AsyncButton className="btn btn-pill sm" onClick={prepareAll}>
-                <Sparkles size={13} /> {L("Demo'yu Hazırla", "Set Up Demo")}
-              </AsyncButton>
             ) : (
               <>
-                <span className="bal-usdc tabular">
-                  {balances ? `${Number(balances.usdc).toFixed(2)} USDC` : "…"}
-                </span>
-                <span className="bal-sep">·</span>
-                <span className="bal-mon tabular">
-                  {balances ? `${Number(balances.mon).toFixed(2)} ${IS_LOCAL ? "ETH" : "MON"}` : ""}
+                <span className="mono small tabular">
+                  {balances ? `${Number(balances.mon).toFixed(2)} ${IS_LOCAL ? "ETH" : "MON"}` : "…"}
                 </span>
                 {signer && <CopyButton text={signer.address} title={shortAddr(signer.address)} />}
                 <AsyncButton className="icon-btn" onClick={refreshBalances} title={L("Yenile", "Refresh")}>
@@ -287,14 +288,14 @@ function AppInner() {
         </div>
       </div>
 
-      <main className="main">
+      <main className="ph-main">
         {tab === "jobs" && <Jobs />}
         {tab === "create" && <CreateJob />}
         {tab === "ramp" && <Ramp />}
       </main>
 
-      <footer className="footer">
-        <MonadLogo size={18} />
+      <footer className="ph-footer">
+        <TikMark size={24} />
         <span>TIK · Monad</span>
         <span className="dot">·</span>
         <span>{L("%0 komisyon · İzole JobEscrow", "0% fee · Isolated JobEscrow")}</span>

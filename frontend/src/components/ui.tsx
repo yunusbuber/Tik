@@ -17,8 +17,53 @@ import { createContext, useCallback, useContext, useRef, useState, type ReactNod
 import { explorerTx } from "../lib/config.ts";
 import { L } from "../lib/i18n.ts";
 
-/** Soft Phantom-style rounded Monad diamond emblem */
-export function MonadLogo({ size = 28, className = "" }: { size?: number; className?: string }) {
+/**
+ * Custom TIK brand lockup: bold geometric "TIK" letters sliced diagonally
+ * from top-left to bottom-right (\) with a crisp Phantom lavender line.
+ */
+export function TikLogo({
+  tone = "light",
+  height = 34,
+}: {
+  tone?: "light" | "dark";
+  height?: number;
+}) {
+  const fg = tone === "dark" ? "#FFFDF8" : "#3C315B";
+  const cut = tone === "dark" ? "#1C1C1C" : "#F5F2FF";
+  const slash = "#AB9FF2";
+  const width = Math.round(height * 3.1);
+
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox="0 0 124 40"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-label="TIK"
+      className="tik-logo-svg"
+    >
+      <text
+        x="62"
+        y="30"
+        textAnchor="middle"
+        fontFamily="Plus Jakarta Sans, Inter, sans-serif"
+        fontWeight="800"
+        fontSize="31"
+        letterSpacing="4"
+        fill={fg}
+      >
+        TIK
+      </text>
+      {/* Cutout creates a razor-clean break through T, I, and K */}
+      <line x1="12" y1="5" x2="112" y2="35" stroke={cut} strokeWidth="6" strokeLinecap="round" />
+      <line x1="12" y1="5" x2="112" y2="35" stroke={slash} strokeWidth="3.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Compact rounded-square TIK mark with top-left → bottom-right diagonal slash */
+export function TikMark({ size = 56 }: { size?: number }) {
   return (
     <svg
       width={size}
@@ -26,29 +71,32 @@ export function MonadLogo({ size = 28, className = "" }: { size?: number; classN
       viewBox="0 0 64 64"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={className}
       aria-hidden="true"
     >
-      <rect width="64" height="64" rx="18" fill="url(#tikGrad)" />
-      <path
-        d="M32 14.5C35 14.5 49.5 29 49.5 32C49.5 35 35 49.5 32 49.5C29 49.5 14.5 35 14.5 32C14.5 29 29 14.5 32 14.5Z"
-        fill="#FFFFFF"
-      />
-      <path
-        d="M32 22.8C33.6 22.8 41.2 30.4 41.2 32C41.2 33.6 33.6 41.2 32 41.2C30.4 41.2 22.8 33.6 22.8 32C22.8 30.4 30.4 22.8 32 22.8Z"
-        fill="#7C63FF"
-      />
-      <defs>
-        <linearGradient id="tikGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#AB9FF2" />
-          <stop offset="1" stopColor="#7C63FF" />
-        </linearGradient>
-      </defs>
+      <rect width="64" height="64" rx="18" fill="#AB9FF2" />
+      <text
+        x="32"
+        y="40"
+        textAnchor="middle"
+        fontFamily="Plus Jakarta Sans, Inter, sans-serif"
+        fontWeight="800"
+        fontSize="22"
+        letterSpacing="1.5"
+        fill="#3C315B"
+      >
+        TIK
+      </text>
+      <line x1="9" y1="13" x2="55" y2="51" stroke="#AB9FF2" strokeWidth="5.2" strokeLinecap="round" />
+      <line x1="9" y1="13" x2="55" y2="51" stroke="#FFFDF8" strokeWidth="2.8" strokeLinecap="round" />
     </svg>
   );
 }
 
-/** One-click clipboard copy button with checkmark confirmation */
+/** Alias kept compact for footer/small icon uses */
+export function MonadLogo({ size = 24 }: { size?: number; className?: string }) {
+  return <TikMark size={size} />;
+}
+
 export function CopyButton({ text, title, className = "" }: { text: string; title?: string; className?: string }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -71,13 +119,11 @@ export function CopyButton({ text, title, className = "" }: { text: string; titl
 }
 
 type ToastKind = "info" | "ok" | "err";
-
 interface ToastMeta {
   hash?: string;
   latencyMs?: number;
   syncUsed?: boolean;
 }
-
 interface Toast extends ToastMeta {
   id: number;
   kind: ToastKind;
@@ -104,9 +150,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           const link = t.hash ? explorerTx(t.hash) : "";
           return (
             <div key={t.id} className={`toast ${t.kind}`}>
-              <span className="toast-icon-wrap">
-                <I size={15} className="toast-icon" />
-              </span>
+              <I size={15} className="toast-icon" />
               <div className="toast-body">
                 <span>{t.text}</span>
                 {(t.latencyMs !== undefined || t.hash) && (
@@ -187,23 +231,7 @@ const ROLE_ICONS: Record<string, LucideIcon> = {
   wallet: Wallet,
 };
 
-export function roleColorClass(role: string | undefined): string {
-  switch (role) {
-    case "client":
-      return "rc-client";
-    case "contractor":
-      return "rc-contractor";
-    case "w1":
-    case "w2":
-      return "rc-worker";
-    case "arbiter":
-      return "rc-arbiter";
-    default:
-      return "rc-default";
-  }
-}
-
-export function RoleIcon({ role, size = 18 }: { role: string | undefined; size?: number }) {
+export function RoleIcon({ role, size = 16 }: { role: string | undefined; size?: number }) {
   const I = (role && ROLE_ICONS[role]) || (role ? UserRound : Wallet);
   return <I size={size} strokeWidth={2} aria-hidden="true" />;
 }
