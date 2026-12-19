@@ -3,12 +3,12 @@ pragma solidity ^0.8.28;
 
 import {JobEscrow} from "./JobEscrow.sol";
 
-/// @title EkIsler
+/// @title Tik
 /// @notice Short-term gig payment splitting on Monad with per-job isolated escrows,
 /// worker-signed shares, on-site code/QR verification, and atomic single-tx settlement.
 /// @dev Uses pure msg.sender authentication (no hard-coded ecrecover) for smart-account / PQ readiness.
 /// MIP-8 friendly struct packing minimizes contiguous storage slot reads.
-contract EkIsler {
+contract Tik {
     enum JobStatus {
         PendingApproval,
         Approved,

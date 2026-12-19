@@ -30,13 +30,13 @@ function buildCommitments(count: number, tag = 0): Hex[] {
   return out;
 }
 
-describe("EkIsler (Monad EVM)", function () {
+describe("TIK (Monad EVM)", function () {
   async function deployFixture() {
     const [deployer, client, contractor, arbiter, w1, w2, stranger] = await hre.viem.getWalletClients();
     const publicClient = await hre.viem.getPublicClient();
 
     const usdc = await hre.viem.deployContract("MockUSDC");
-    const ekIsler = await hre.viem.deployContract("EkIsler");
+    const tik = await hre.viem.deployContract("Tik");
 
     await usdc.write.faucet([client.account.address, 10_000_000n]);
 
@@ -68,19 +68,19 @@ describe("EkIsler (Monad EVM)", function () {
     }
 
     async function createApprovedJob(amount = TOTAL) {
-      await ekIsler.write.createJob([makeTerms(amount)], { account: contractor.account });
-      const jobId = await ekIsler.read.jobCount();
-      await ekIsler.write.acceptJob([jobId], { account: w1.account });
-      await ekIsler.write.acceptJob([jobId], { account: w2.account });
+      await tik.write.createJob([makeTerms(amount)], { account: contractor.account });
+      const jobId = await tik.read.jobCount();
+      await tik.write.acceptJob([jobId], { account: w1.account });
+      await tik.write.acceptJob([jobId], { account: w2.account });
       return jobId;
     }
 
     async function createFundedJob(amount = TOTAL) {
       const jobId = await createApprovedJob(amount);
-      const job = await ekIsler.read.getJob([jobId]);
+      const job = await tik.read.getJob([jobId]);
       await usdc.write.approve([job.escrow, amount], { account: client.account });
-      await ekIsler.write.deposit([jobId], { account: client.account });
-      await ekIsler.write.setCodes([jobId, buildCommitments(3)], { account: contractor.account });
+      await tik.write.deposit([jobId], { account: client.account });
+      await tik.write.setCodes([jobId, buildCommitments(3)], { account: contractor.account });
       return jobId;
     }
 
@@ -98,7 +98,7 @@ describe("EkIsler (Monad EVM)", function () {
       stranger,
       publicClient,
       usdc,
-      ekIsler,
+      tik,
       workStart,
       workEnd,
       deadline,
@@ -112,14 +112,14 @@ describe("EkIsler (Monad EVM)", function () {
 
   it("creates one isolated JobEscrow milestone per stakeholder", async () => {
     const f = await loadFixture(deployFixture);
-    await f.ekIsler.write.createJob([f.makeTerms()], { account: f.contractor.account });
-    const jobId = await f.ekIsler.read.jobCount();
-    const job = await f.ekIsler.read.getJob([jobId]);
+    await f.tik.write.createJob([f.makeTerms()], { account: f.contractor.account });
+    const jobId = await f.tik.read.jobCount();
+    const job = await f.tik.read.getJob([jobId]);
     const escrow = await f.escrowAt(job.escrow);
     const milestones = await escrow.read.getMilestones();
 
     expect(milestones.length).to.equal(3);
-    expect(getAddress(await escrow.read.controller())).to.equal(getAddress(f.ekIsler.address));
+    expect(getAddress(await escrow.read.controller())).to.equal(getAddress(f.tik.address));
     expect(getAddress(await escrow.read.client())).to.equal(getAddress(f.client.account.address));
     expect(getAddress(await escrow.read.arbiter())).to.equal(getAddress(f.arbiter.account.address));
     expect(milestones[0].amount).to.equal(500_000n);
@@ -132,67 +132,67 @@ describe("EkIsler (Monad EVM)", function () {
 
   it("anti-fraud: deposit reverts until every worker accepts their own share", async () => {
     const f = await loadFixture(deployFixture);
-    await f.ekIsler.write.createJob([f.makeTerms()], { account: f.contractor.account });
-    const jobId = await f.ekIsler.read.jobCount();
-    const job = await f.ekIsler.read.getJob([jobId]);
+    await f.tik.write.createJob([f.makeTerms()], { account: f.contractor.account });
+    const jobId = await f.tik.read.jobCount();
+    const job = await f.tik.read.getJob([jobId]);
     expect(job.status).to.equal(0); // PendingApproval
 
     await f.usdc.write.approve([job.escrow, TOTAL], { account: f.client.account });
-    await expect(f.ekIsler.write.deposit([jobId], { account: f.client.account })).to.be.rejectedWith("NotAllAccepted");
+    await expect(f.tik.write.deposit([jobId], { account: f.client.account })).to.be.rejectedWith("NotAllAccepted");
 
-    await f.ekIsler.write.acceptJob([jobId], { account: f.w1.account });
-    expect((await f.ekIsler.read.getJob([jobId])).status).to.equal(0);
-    await expect(f.ekIsler.write.deposit([jobId], { account: f.client.account })).to.be.rejectedWith("NotAllAccepted");
+    await f.tik.write.acceptJob([jobId], { account: f.w1.account });
+    expect((await f.tik.read.getJob([jobId])).status).to.equal(0);
+    await expect(f.tik.write.deposit([jobId], { account: f.client.account })).to.be.rejectedWith("NotAllAccepted");
 
-    await f.ekIsler.write.acceptJob([jobId], { account: f.w2.account });
-    expect((await f.ekIsler.read.getJob([jobId])).status).to.equal(1); // Approved
+    await f.tik.write.acceptJob([jobId], { account: f.w2.account });
+    expect((await f.tik.read.getJob([jobId])).status).to.equal(1); // Approved
 
-    await f.ekIsler.write.deposit([jobId], { account: f.client.account });
-    expect((await f.ekIsler.read.getJob([jobId])).status).to.equal(2); // Funded
+    await f.tik.write.deposit([jobId], { account: f.client.account });
+    expect((await f.tik.read.getJob([jobId])).status).to.equal(2); // Funded
     expect(await f.usdc.read.balanceOf([job.escrow])).to.equal(TOTAL);
-    expect(await f.usdc.read.balanceOf([f.ekIsler.address])).to.equal(0n);
+    expect(await f.usdc.read.balanceOf([f.tik.address])).to.equal(0n);
   });
 
   it("stranger cannot accept and contractor cannot accept for workers", async () => {
     const f = await loadFixture(deployFixture);
-    await f.ekIsler.write.createJob([f.makeTerms()], { account: f.contractor.account });
-    const jobId = await f.ekIsler.read.jobCount();
+    await f.tik.write.createJob([f.makeTerms()], { account: f.contractor.account });
+    const jobId = await f.tik.read.jobCount();
 
-    await expect(f.ekIsler.write.acceptJob([jobId], { account: f.stranger.account })).to.be.rejectedWith("NotStakeholder");
+    await expect(f.tik.write.acceptJob([jobId], { account: f.stranger.account })).to.be.rejectedWith("NotStakeholder");
     // Contractor already marked accepted; calling acceptJob again doesn't affect workers
-    await f.ekIsler.write.acceptJob([jobId], { account: f.contractor.account });
-    expect((await f.ekIsler.read.getJob([jobId])).status).to.equal(0);
+    await f.tik.write.acceptJob([jobId], { account: f.contractor.account });
+    expect((await f.tik.read.getJob([jobId])).status).to.equal(0);
   });
 
   it("happy path pays everyone atomically in ONE transaction with 0% fee", async () => {
     const f = await loadFixture(deployFixture);
     const jobId = await f.createFundedJob();
-    const job = await f.ekIsler.read.getJob([jobId]);
+    const job = await f.tik.read.getJob([jobId]);
 
     expect(await f.usdc.read.balanceOf([job.escrow])).to.equal(TOTAL);
-    expect(await f.usdc.read.balanceOf([f.ekIsler.address])).to.equal(0n);
+    expect(await f.usdc.read.balanceOf([f.tik.address])).to.equal(0n);
 
-    await f.ekIsler.write.completeAndSplit([jobId], { account: f.client.account });
+    await f.tik.write.completeAndSplit([jobId], { account: f.client.account });
 
     expect(await f.usdc.read.balanceOf([f.contractor.account.address])).to.equal(500_000n);
     expect(await f.usdc.read.balanceOf([f.w1.account.address])).to.equal(320_000n);
     expect(await f.usdc.read.balanceOf([f.w2.account.address])).to.equal(180_000n);
     expect(await f.usdc.read.balanceOf([job.escrow])).to.equal(0n);
-    expect((await f.ekIsler.read.getJob([jobId])).status).to.equal(3); // Completed
+    expect((await f.tik.read.getJob([jobId])).status).to.equal(3); // Completed
   });
 
   it("Code 1 proves arrival without moving money and rejects replay", async () => {
     const f = await loadFixture(deployFixture);
     const jobId = await f.createFundedJob();
 
-    await f.ekIsler.write.checkIn([jobId, makeCode(1, CODE_ARRIVAL)], { account: f.w1.account });
-    const job = await f.ekIsler.read.getJob([jobId]);
+    await f.tik.write.checkIn([jobId, makeCode(1, CODE_ARRIVAL)], { account: f.w1.account });
+    const job = await f.tik.read.getJob([jobId]);
     expect(job.stakeholders[1].arrived).to.equal(true);
     expect(job.stakeholders[1].released).to.equal(false);
     expect(job.stakeholders[1].paid).to.equal(0n);
     expect(await f.usdc.read.balanceOf([f.w1.account.address])).to.equal(0n);
 
-    await expect(f.ekIsler.write.checkIn([jobId, makeCode(1, CODE_ARRIVAL)], { account: f.w1.account })).to.be.rejectedWith(
+    await expect(f.tik.write.checkIn([jobId, makeCode(1, CODE_ARRIVAL)], { account: f.w1.account })).to.be.rejectedWith(
       "AlreadyArrived",
     );
   });
@@ -201,15 +201,15 @@ describe("EkIsler (Monad EVM)", function () {
     const f = await loadFixture(deployFixture);
     const jobId = await f.createFundedJob();
 
-    await f.ekIsler.write.checkIn([jobId, makeCode(1, CODE_ARRIVAL)], { account: f.w1.account });
-    await f.ekIsler.write.claim([jobId, makeCode(1, CODE_FINAL)], { account: f.w1.account });
+    await f.tik.write.checkIn([jobId, makeCode(1, CODE_ARRIVAL)], { account: f.w1.account });
+    await f.tik.write.claim([jobId, makeCode(1, CODE_FINAL)], { account: f.w1.account });
 
     expect(await f.usdc.read.balanceOf([f.w1.account.address])).to.equal(320_000n);
-    await expect(f.ekIsler.write.claim([jobId, makeCode(1, CODE_FINAL)], { account: f.w1.account })).to.be.rejectedWith(
+    await expect(f.tik.write.claim([jobId, makeCode(1, CODE_FINAL)], { account: f.w1.account })).to.be.rejectedWith(
       "AlreadyReleased",
     );
 
-    await f.ekIsler.write.completeAndSplit([jobId], { account: f.client.account });
+    await f.tik.write.completeAndSplit([jobId], { account: f.client.account });
     expect(await f.usdc.read.balanceOf([f.w1.account.address])).to.equal(320_000n);
     expect(await f.usdc.read.balanceOf([f.contractor.account.address])).to.equal(500_000n);
     expect(await f.usdc.read.balanceOf([f.w2.account.address])).to.equal(180_000n);
@@ -219,8 +219,8 @@ describe("EkIsler (Monad EVM)", function () {
     const f = await loadFixture(deployFixture);
     const jobId = await f.createFundedJob();
 
-    await f.ekIsler.write.claim([jobId, makeCode(2, CODE_FINAL)], { account: f.w2.account });
-    const w2 = (await f.ekIsler.read.getJob([jobId])).stakeholders[2];
+    await f.tik.write.claim([jobId, makeCode(2, CODE_FINAL)], { account: f.w2.account });
+    const w2 = (await f.tik.read.getJob([jobId])).stakeholders[2];
     expect(w2.arrived).to.equal(true);
     expect(w2.released).to.equal(true);
     expect(await f.usdc.read.balanceOf([f.w2.account.address])).to.equal(180_000n);
@@ -230,16 +230,16 @@ describe("EkIsler (Monad EVM)", function () {
     const f = await loadFixture(deployFixture);
     const jobId = await f.createFundedJob();
 
-    await expect(f.ekIsler.write.checkIn([jobId, stringToHex("WRONG")], { account: f.w1.account })).to.be.rejectedWith(
+    await expect(f.tik.write.checkIn([jobId, stringToHex("WRONG")], { account: f.w1.account })).to.be.rejectedWith(
       "InvalidCode",
     );
     await expect(
-      f.ekIsler.write.checkIn([jobId, makeCode(2, CODE_ARRIVAL)], { account: f.w1.account }),
+      f.tik.write.checkIn([jobId, makeCode(2, CODE_ARRIVAL)], { account: f.w1.account }),
     ).to.be.rejectedWith("InvalidCode");
-    await expect(f.ekIsler.write.checkIn([jobId, makeCode(1, CODE_FINAL)], { account: f.w1.account })).to.be.rejectedWith(
+    await expect(f.tik.write.checkIn([jobId, makeCode(1, CODE_FINAL)], { account: f.w1.account })).to.be.rejectedWith(
       "InvalidCode",
     );
-    await expect(f.ekIsler.write.claim([jobId, makeCode(1, CODE_ARRIVAL)], { account: f.w1.account })).to.be.rejectedWith(
+    await expect(f.tik.write.claim([jobId, makeCode(1, CODE_ARRIVAL)], { account: f.w1.account })).to.be.rejectedWith(
       "InvalidCode",
     );
   });
@@ -247,47 +247,47 @@ describe("EkIsler (Monad EVM)", function () {
   it("codes must be set by contractor and support safe rotation without touching paid shares", async () => {
     const f = await loadFixture(deployFixture);
     const jobId = await f.createApprovedJob();
-    const job = await f.ekIsler.read.getJob([jobId]);
+    const job = await f.tik.read.getJob([jobId]);
     await f.usdc.write.approve([job.escrow, TOTAL], { account: f.client.account });
-    await f.ekIsler.write.deposit([jobId], { account: f.client.account });
+    await f.tik.write.deposit([jobId], { account: f.client.account });
 
     await expect(
-      f.ekIsler.write.checkIn([jobId, makeCode(1, CODE_ARRIVAL)], { account: f.w1.account }),
+      f.tik.write.checkIn([jobId, makeCode(1, CODE_ARRIVAL)], { account: f.w1.account }),
     ).to.be.rejectedWith("CodesNotSet");
 
     // Non-contractor cannot set codes
     await expect(
-      f.ekIsler.write.setCodes([jobId, buildCommitments(3)], { account: f.client.account }),
+      f.tik.write.setCodes([jobId, buildCommitments(3)], { account: f.client.account }),
     ).to.be.rejectedWith("Unauthorized");
 
     // Wrong length rejected
     await expect(
-      f.ekIsler.write.setCodes([jobId, buildCommitments(3).slice(0, 5)], { account: f.contractor.account }),
+      f.tik.write.setCodes([jobId, buildCommitments(3).slice(0, 5)], { account: f.contractor.account }),
     ).to.be.rejectedWith("InvalidCommitments");
 
     // Set initial codes & pay w1
-    await f.ekIsler.write.setCodes([jobId, buildCommitments(3, 0)], { account: f.contractor.account });
-    await f.ekIsler.write.claim([jobId, makeCode(1, CODE_FINAL, 0)], { account: f.w1.account });
+    await f.tik.write.setCodes([jobId, buildCommitments(3, 0)], { account: f.contractor.account });
+    await f.tik.write.claim([jobId, makeCode(1, CODE_FINAL, 0)], { account: f.w1.account });
 
     // Contractor switches device & rotates codes
-    await f.ekIsler.write.setCodes([jobId, buildCommitments(3, 9)], { account: f.contractor.account });
+    await f.tik.write.setCodes([jobId, buildCommitments(3, 9)], { account: f.contractor.account });
     await expect(
-      f.ekIsler.write.checkIn([jobId, makeCode(2, CODE_ARRIVAL, 0)], { account: f.w2.account }),
+      f.tik.write.checkIn([jobId, makeCode(2, CODE_ARRIVAL, 0)], { account: f.w2.account }),
     ).to.be.rejectedWith("InvalidCode");
-    await f.ekIsler.write.checkIn([jobId, makeCode(2, CODE_ARRIVAL, 9)], { account: f.w2.account });
-    expect((await f.ekIsler.read.getJob([jobId])).stakeholders[2].arrived).to.equal(true);
+    await f.tik.write.checkIn([jobId, makeCode(2, CODE_ARRIVAL, 9)], { account: f.w2.account });
+    expect((await f.tik.read.getJob([jobId])).stakeholders[2].arrived).to.equal(true);
     expect(await f.usdc.read.balanceOf([f.w1.account.address])).to.equal(320_000n);
   });
 
   it("Code 2 roll call enforces midpoint window, flags only absent workers, and moves no money", async () => {
     const f = await loadFixture(deployFixture);
     const jobId = await f.createFundedJob();
-    await f.ekIsler.write.checkIn([jobId, makeCode(1, CODE_ARRIVAL)], { account: f.w1.account });
-    await f.ekIsler.write.checkIn([jobId, makeCode(2, CODE_ARRIVAL)], { account: f.w2.account });
+    await f.tik.write.checkIn([jobId, makeCode(1, CODE_ARRIVAL)], { account: f.w1.account });
+    await f.tik.write.checkIn([jobId, makeCode(2, CODE_ARRIVAL)], { account: f.w2.account });
 
     // Before midpoint -> rejected
     await expect(
-      f.ekIsler.write.confirmPresence([jobId, f.w1.account.address, true], { account: f.contractor.account }),
+      f.tik.write.confirmPresence([jobId, f.w1.account.address, true], { account: f.contractor.account }),
     ).to.be.rejectedWith("PresenceWindowClosed");
 
     // Open window at midpoint
@@ -295,15 +295,15 @@ describe("EkIsler (Monad EVM)", function () {
 
     // Rejects stranger & contractor
     await expect(
-      f.ekIsler.write.confirmPresenceAll([jobId, [f.stranger.account.address]], { account: f.contractor.account }),
+      f.tik.write.confirmPresenceAll([jobId, [f.stranger.account.address]], { account: f.contractor.account }),
     ).to.be.rejectedWith("NotStakeholder");
     await expect(
-      f.ekIsler.write.confirmPresence([jobId, f.contractor.account.address, true], { account: f.contractor.account }),
+      f.tik.write.confirmPresence([jobId, f.contractor.account.address, true], { account: f.contractor.account }),
     ).to.be.rejectedWith("NotStakeholder");
 
     // Mark w2 absent, w1 present
-    await f.ekIsler.write.confirmPresenceAll([jobId, [f.w2.account.address]], { account: f.contractor.account });
-    const job = await f.ekIsler.read.getJob([jobId]);
+    await f.tik.write.confirmPresenceAll([jobId, [f.w2.account.address]], { account: f.contractor.account });
+    const job = await f.tik.read.getJob([jobId]);
     expect(job.alerts.length).to.equal(1);
     expect(job.alerts[0].kind).to.equal(ALERT_REPORTED_ABSENT);
     expect(getAddress(job.alerts[0].worker)).to.equal(getAddress(f.w2.account.address));
@@ -315,7 +315,7 @@ describe("EkIsler (Monad EVM)", function () {
     // After 15 min window closes -> rejected
     await time.increaseTo(f.presenceAt + 900n);
     await expect(
-      f.ekIsler.write.confirmPresence([jobId, f.w1.account.address, true], { account: f.contractor.account }),
+      f.tik.write.confirmPresence([jobId, f.w1.account.address, true], { account: f.contractor.account }),
     ).to.be.rejectedWith("PresenceWindowClosed");
   });
 
@@ -324,11 +324,11 @@ describe("EkIsler (Monad EVM)", function () {
     const jobId = await f.createFundedJob();
     const readingHash = sha256Hex(toHex("38.7096,35.5245,1000,salt"));
 
-    await f.ekIsler.write.submitLocation([jobId, 120, readingHash], { account: f.w1.account });
-    expect((await f.ekIsler.read.getJob([jobId])).alerts.length).to.equal(0);
+    await f.tik.write.submitLocation([jobId, 120, readingHash], { account: f.w1.account });
+    expect((await f.tik.read.getJob([jobId])).alerts.length).to.equal(0);
 
-    await f.ekIsler.write.submitLocation([jobId, 850, readingHash], { account: f.w1.account });
-    const job = await f.ekIsler.read.getJob([jobId]);
+    await f.tik.write.submitLocation([jobId, 850, readingHash], { account: f.w1.account });
+    const job = await f.tik.read.getJob([jobId]);
     expect(job.locations.length).to.equal(2);
     expect(job.alerts.length).to.equal(1);
     expect(job.alerts[0].kind).to.equal(ALERT_LEFT_AREA);
@@ -340,18 +340,18 @@ describe("EkIsler (Monad EVM)", function () {
     const jobId = await f.createFundedJob();
     const readingHash = sha256Hex(toHex("proof"));
 
-    await f.ekIsler.write.submitLocation([jobId, 37, readingHash], { account: f.w1.account });
-    await f.ekIsler.write.arbiterConfirmArrival([jobId, f.w1.account.address], { account: f.arbiter.account });
-    expect((await f.ekIsler.read.getJob([jobId])).stakeholders[1].arrived).to.equal(true);
+    await f.tik.write.submitLocation([jobId, 37, readingHash], { account: f.w1.account });
+    await f.tik.write.arbiterConfirmArrival([jobId, f.w1.account.address], { account: f.arbiter.account });
+    expect((await f.tik.read.getJob([jobId])).stakeholders[1].arrived).to.equal(true);
     expect(await f.usdc.read.balanceOf([f.w1.account.address])).to.equal(0n);
 
     // Direct release for w2
-    await f.ekIsler.write.arbiterRelease([jobId, f.w2.account.address], { account: f.arbiter.account });
+    await f.tik.write.arbiterRelease([jobId, f.w2.account.address], { account: f.arbiter.account });
     expect(await f.usdc.read.balanceOf([f.w2.account.address])).to.equal(180_000n);
 
     // Deadline pays w1 (marked arrived by arbiter) and contractor
     await time.increaseTo(f.deadline);
-    await f.ekIsler.write.releaseAfterDeadline([jobId], { account: f.stranger.account });
+    await f.tik.write.releaseAfterDeadline([jobId], { account: f.stranger.account });
     expect(await f.usdc.read.balanceOf([f.w1.account.address])).to.equal(320_000n);
     expect(await f.usdc.read.balanceOf([f.contractor.account.address])).to.equal(500_000n);
   });
@@ -359,15 +359,15 @@ describe("EkIsler (Monad EVM)", function () {
   it("deadline pays arrived workers, disputes no-shows, and arbiter refunds client", async () => {
     const f = await loadFixture(deployFixture);
     const jobId = await f.createFundedJob();
-    const jobBefore = await f.ekIsler.read.getJob([jobId]);
+    const jobBefore = await f.tik.read.getJob([jobId]);
 
-    await f.ekIsler.write.checkIn([jobId, makeCode(1, CODE_ARRIVAL)], { account: f.w1.account });
-    await expect(f.ekIsler.write.releaseAfterDeadline([jobId], { account: f.stranger.account })).to.be.rejectedWith(
+    await f.tik.write.checkIn([jobId, makeCode(1, CODE_ARRIVAL)], { account: f.w1.account });
+    await expect(f.tik.write.releaseAfterDeadline([jobId], { account: f.stranger.account })).to.be.rejectedWith(
       "DeadlineNotReached",
     );
 
     await time.increaseTo(f.deadline);
-    await f.ekIsler.write.releaseAfterDeadline([jobId], { account: f.stranger.account });
+    await f.tik.write.releaseAfterDeadline([jobId], { account: f.stranger.account });
 
     expect(await f.usdc.read.balanceOf([f.w1.account.address])).to.equal(320_000n);
     expect(await f.usdc.read.balanceOf([f.contractor.account.address])).to.equal(500_000n);
@@ -388,18 +388,18 @@ describe("EkIsler (Monad EVM)", function () {
   it("mutual refund requires both client and contractor and preserves paid shares", async () => {
     const f = await loadFixture(deployFixture);
     const jobId = await f.createFundedJob();
-    await f.ekIsler.write.claim([jobId, makeCode(1, CODE_FINAL)], { account: f.w1.account });
+    await f.tik.write.claim([jobId, makeCode(1, CODE_FINAL)], { account: f.w1.account });
 
     // First signature records consent only
-    await f.ekIsler.write.refund([jobId], { account: f.client.account });
-    let job = await f.ekIsler.read.getJob([jobId]);
+    await f.tik.write.refund([jobId], { account: f.client.account });
+    let job = await f.tik.read.getJob([jobId]);
     expect(job.status).to.equal(2); // still Funded
     expect(job.clientRefundApproved).to.equal(true);
     expect(job.contractorRefundApproved).to.equal(false);
 
     // Second signature executes mutual cancellation
-    await f.ekIsler.write.refund([jobId], { account: f.contractor.account });
-    job = await f.ekIsler.read.getJob([jobId]);
+    await f.tik.write.refund([jobId], { account: f.contractor.account });
+    job = await f.tik.read.getJob([jobId]);
     expect(job.status).to.equal(4); // Refunded
 
     const escrow = await f.escrowAt(job.escrow);
@@ -415,14 +415,14 @@ describe("EkIsler (Monad EVM)", function () {
     const f = await loadFixture(deployFixture);
 
     await expect(
-      f.ekIsler.write.createJob(
+      f.tik.write.createJob(
         [f.makeTerms(TOTAL, { shares: [{ account: f.contractor.account.address, shareBps: 5000 }] })],
         { account: f.contractor.account },
       ),
     ).to.be.rejectedWith("InvalidShares");
 
     await expect(
-      f.ekIsler.write.createJob(
+      f.tik.write.createJob(
         [
           f.makeTerms(TOTAL, {
             shares: [
@@ -436,54 +436,54 @@ describe("EkIsler (Monad EVM)", function () {
     ).to.be.rejectedWith("DuplicateStakeholder");
 
     await expect(
-      f.ekIsler.write.createJob([f.makeTerms(0n)], { account: f.contractor.account }),
+      f.tik.write.createJob([f.makeTerms(0n)], { account: f.contractor.account }),
     ).to.be.rejectedWith("InvalidAmount");
 
     await expect(
-      f.ekIsler.write.createJob([f.makeTerms(TOTAL, { deadline: 100n })], { account: f.contractor.account }),
+      f.tik.write.createJob([f.makeTerms(TOTAL, { deadline: 100n })], { account: f.contractor.account }),
     ).to.be.rejectedWith("InvalidDeadline");
 
     await expect(
-      f.ekIsler.write.createJob([f.makeTerms(TOTAL, { arbiter: f.client.account.address })], {
+      f.tik.write.createJob([f.makeTerms(TOTAL, { arbiter: f.client.account.address })], {
         account: f.contractor.account,
       }),
     ).to.be.rejectedWith("InvalidArbiter");
 
     await expect(
-      f.ekIsler.write.createJob([f.makeTerms(TOTAL, { arbiter: zeroAddress })], { account: f.contractor.account }),
+      f.tik.write.createJob([f.makeTerms(TOTAL, { arbiter: zeroAddress })], { account: f.contractor.account }),
     ).to.be.rejectedWith("InvalidArbiter");
 
     await expect(
-      f.ekIsler.write.createJob([f.makeTerms(TOTAL, { workStart: f.workEnd, workEnd: f.workStart })], {
+      f.tik.write.createJob([f.makeTerms(TOTAL, { workStart: f.workEnd, workEnd: f.workStart })], {
         account: f.contractor.account,
       }),
     ).to.be.rejectedWith("InvalidWorkHours");
 
     await expect(
-      f.ekIsler.write.createJob([f.makeTerms(TOTAL, { workEnd: f.deadline + 10n })], {
+      f.tik.write.createJob([f.makeTerms(TOTAL, { workEnd: f.deadline + 10n })], {
         account: f.contractor.account,
       }),
     ).to.be.rejectedWith("InvalidWorkHours");
 
     // Dust goes to contractor
-    await f.ekIsler.write.createJob([f.makeTerms(1_000_001n)], { account: f.contractor.account });
-    const dustId = await f.ekIsler.read.jobCount();
-    const dustJob = await f.ekIsler.read.getJob([dustId]);
+    await f.tik.write.createJob([f.makeTerms(1_000_001n)], { account: f.contractor.account });
+    const dustId = await f.tik.read.jobCount();
+    const dustJob = await f.tik.read.getJob([dustId]);
     expect(dustJob.stakeholders[0].amount).to.equal(500_001n);
     const sum = dustJob.stakeholders.reduce((acc, s) => acc + s.amount, 0n);
     expect(sum).to.equal(1_000_001n);
 
     // Block post-close actions
     const jobId = await f.createFundedJob();
-    await f.ekIsler.write.completeAndSplit([jobId], { account: f.client.account });
-    await expect(f.ekIsler.write.completeAndSplit([jobId], { account: f.client.account })).to.be.rejectedWith(
+    await f.tik.write.completeAndSplit([jobId], { account: f.client.account });
+    await expect(f.tik.write.completeAndSplit([jobId], { account: f.client.account })).to.be.rejectedWith(
       "InvalidStatus",
     );
-    await expect(f.ekIsler.write.refund([jobId], { account: f.client.account })).to.be.rejectedWith("InvalidStatus");
+    await expect(f.tik.write.refund([jobId], { account: f.client.account })).to.be.rejectedWith("InvalidStatus");
     await expect(
-      f.ekIsler.write.checkIn([jobId, makeCode(1, CODE_ARRIVAL)], { account: f.w1.account }),
+      f.tik.write.checkIn([jobId, makeCode(1, CODE_ARRIVAL)], { account: f.w1.account }),
     ).to.be.rejectedWith("InvalidStatus");
-    await expect(f.ekIsler.write.claim([jobId, makeCode(1, CODE_FINAL)], { account: f.w1.account })).to.be.rejectedWith(
+    await expect(f.tik.write.claim([jobId, makeCode(1, CODE_FINAL)], { account: f.w1.account })).to.be.rejectedWith(
       "InvalidStatus",
     );
   });

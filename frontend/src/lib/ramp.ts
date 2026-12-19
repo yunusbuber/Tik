@@ -14,7 +14,7 @@ export interface RampTx {
   iban?: string;
 }
 
-const LS_KEY = () => `ekisler.monad.ramp.${CONTRACT_ADDRESS}`;
+const LS_KEY = () => `tik.monad.ramp.${CONTRACT_ADDRESS}`;
 
 export function loadRampHistory(account: string): RampTx[] {
   try {

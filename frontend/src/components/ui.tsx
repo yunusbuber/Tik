@@ -17,7 +17,7 @@ import { createContext, useCallback, useContext, useRef, useState, type ReactNod
 import { explorerTx } from "../lib/config.ts";
 import { L } from "../lib/i18n.ts";
 
-/** Signature Monad rotated rounded-diamond mark */
+/** Soft Phantom-style rounded Monad diamond emblem */
 export function MonadLogo({ size = 28, className = "" }: { size?: number; className?: string }) {
   return (
     <svg
@@ -29,19 +29,19 @@ export function MonadLogo({ size = 28, className = "" }: { size?: number; classN
       className={className}
       aria-hidden="true"
     >
-      <rect width="64" height="64" rx="16" fill="url(#monadGrad)" />
+      <rect width="64" height="64" rx="18" fill="url(#tikGrad)" />
       <path
-        d="M32 13.5C35.2 13.5 50.5 28.8 50.5 32C50.5 35.2 35.2 50.5 32 50.5C28.8 50.5 13.5 35.2 13.5 32C13.5 28.8 28.8 13.5 32 13.5Z"
-        fill="#FAF9F6"
+        d="M32 14.5C35 14.5 49.5 29 49.5 32C49.5 35 35 49.5 32 49.5C29 49.5 14.5 35 14.5 32C14.5 29 29 14.5 32 14.5Z"
+        fill="#FFFFFF"
       />
       <path
-        d="M32 21.8C33.8 21.8 42.2 30.2 42.2 32C42.2 33.8 33.8 42.2 32 42.2C30.2 42.2 21.8 33.8 21.8 32C21.8 30.2 30.2 21.8 32 21.8Z"
-        fill="#0B0B0F"
+        d="M32 22.8C33.6 22.8 41.2 30.4 41.2 32C41.2 33.6 33.6 41.2 32 41.2C30.4 41.2 22.8 33.6 22.8 32C22.8 30.4 30.4 22.8 32 22.8Z"
+        fill="#7C63FF"
       />
       <defs>
-        <linearGradient id="monadGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#836EF9" />
-          <stop offset="1" stopColor="#5B3FF5" />
+        <linearGradient id="tikGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#AB9FF2" />
+          <stop offset="1" stopColor="#7C63FF" />
         </linearGradient>
       </defs>
     </svg>

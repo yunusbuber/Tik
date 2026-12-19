@@ -8,9 +8,9 @@ interface IERC20Minimal {
 }
 
 /// @title JobEscrow
-/// @notice Isolated per-job escrow contract deployed by EkIsler.
+/// @notice Isolated per-job escrow contract deployed by Tik.
 /// Holds funds for a single job so parallel jobs never contend on shared storage slots.
-/// Zero protocol fee; EkIsler itself never holds user funds.
+/// Zero protocol fee; Tik itself never holds user funds.
 contract JobEscrow {
     /// @dev MIP-8 friendly packing: receiver (20B) + amount (12B) = 1 slot (32B);
     /// released (1B) + disputed (1B) + resolved (1B) = 1 slot.

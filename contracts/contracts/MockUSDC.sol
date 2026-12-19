@@ -2,10 +2,10 @@
 pragma solidity ^0.8.28;
 
 /// @title MockUSDC
-/// @notice Minimal 6-decimal ERC-20 testnet stablecoin for Ek Isler on Monad Testnet.
+/// @notice Minimal 6-decimal ERC-20 testnet stablecoin for TIK on Monad Testnet.
 /// Includes an open capped faucet for onboarding and burn() for the TRY IBAN withdrawal flow.
 contract MockUSDC {
-    string public constant name = "Ek Isler Test USDC";
+    string public constant name = "TIK Test USDC";
     string public constant symbol = "USDC";
     uint8 public constant decimals = 6;
     uint256 public constant MAX_FAUCET_AMOUNT = 100_000 * 10 ** 6;

@@ -21,7 +21,7 @@ export const codeLabel = (k: number) =>
     ["Code 1 · arrival (given in person)", "End-of-day QR · payment"][k],
   );
 
-const storageKey = (jobId: bigint | number) => `ekisler.monad.codes.${CONTRACT_ADDRESS}.${jobId}`;
+const storageKey = (jobId: bigint | number) => `tik.monad.codes.${CONTRACT_ADDRESS}.${jobId}`;
 const memory = new Map<string, string[]>();
 
 export function randomArrivalCode(): string {
@@ -87,10 +87,10 @@ export function loadCodes(jobId: bigint | number): string[] | null {
 }
 
 export const encodeQr = (p: { jobId: bigint; worker: string; secret: string }) =>
-  `EKISLER:${p.jobId}:${p.worker.toLowerCase()}:${p.secret.toLowerCase()}`;
+  `TIK:${p.jobId}:${p.worker.toLowerCase()}:${p.secret.toLowerCase()}`;
 
 export function decodeQr(text: string): { jobId: bigint; worker: string; secret: string } | null {
-  const m = text.trim().match(/^EKISLER:(\d+):(0x[0-9a-fA-F]{40}):([0-9a-fA-F]{64})$/);
+  const m = text.trim().match(/^TIK:(\d+):(0x[0-9a-fA-F]{40}):([0-9a-fA-F]{64})$/);
   return m ? { jobId: BigInt(m[1]), worker: m[2].toLowerCase(), secret: m[3].toLowerCase() } : null;
 }
 
@@ -114,7 +114,7 @@ export async function commitReading(
 }
 
 export function saveReading(jobId: bigint, worker: string, reading: LocationReading) {
-  const k = `ekisler.monad.readings.${CONTRACT_ADDRESS}.${jobId}.${worker.toLowerCase()}`;
+  const k = `tik.monad.readings.${CONTRACT_ADDRESS}.${jobId}.${worker.toLowerCase()}`;
   try {
     const list = JSON.parse(localStorage.getItem(k) ?? "[]") as LocationReading[];
     list.push(reading);

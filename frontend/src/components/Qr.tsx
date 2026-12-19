@@ -180,7 +180,7 @@ export function QrScanner({ onResult }: { onResult: (text: string) => void }) {
           <input
             style={{ flex: 1 }}
             className="mono"
-            placeholder="EKISLER:1:0x…:…"
+            placeholder="TIK:1:0x…:…"
             value={pasted}
             onChange={(e) => setPasted(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && pasted.trim() && latest.current(pasted.trim())}

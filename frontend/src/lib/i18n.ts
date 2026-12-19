@@ -1,6 +1,6 @@
 export type Lang = "tr" | "en";
 
-const LS_LANG = "ekisler.monad.lang";
+const LS_LANG = "tik.monad.lang";
 
 function initial(): Lang {
   try {

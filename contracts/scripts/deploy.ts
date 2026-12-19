@@ -8,20 +8,20 @@ async function main() {
   const chainId = await publicClient.getChainId();
   const network = hre.network.name;
 
-  console.log(`Deploying Ek Isler to ${network} (chainId: ${chainId})`);
+  console.log(`Deploying TIK to ${network} (chainId: ${chainId})`);
   console.log(`Deployer: ${deployer.account.address}`);
 
   const usdc = await hre.viem.deployContract("MockUSDC");
   console.log(`MockUSDC deployed at: ${usdc.address}`);
 
-  const ekIsler = await hre.viem.deployContract("EkIsler");
-  console.log(`EkIsler deployed at:  ${ekIsler.address}`);
+  const tik = await hre.viem.deployContract("Tik");
+  console.log(`Tik deployed at:  ${tik.address}`);
 
   const deployment = {
     chainId,
     network,
     usdcAddress: usdc.address,
-    ekIslerAddress: ekIsler.address,
+    tikAddress: tik.address,
     deployer: deployer.account.address,
     deployedAt: new Date().toISOString(),
   };
@@ -33,7 +33,7 @@ async function main() {
 
   if (chainId === 10143) {
     console.log(`MonadVision MockUSDC: https://testnet.monadvision.com/address/${usdc.address}`);
-    console.log(`MonadVision EkIsler:  https://testnet.monadvision.com/address/${ekIsler.address}`);
+    console.log(`MonadVision Tik:  https://testnet.monadvision.com/address/${tik.address}`);
   }
 }
 

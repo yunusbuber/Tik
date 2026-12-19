@@ -1,5 +1,5 @@
 import { decodeEventLog, type Address, type Hex } from "viem";
-import { EK_ISLER_ABI } from "./abi.ts";
+import { TIK_ABI } from "./abi.ts";
 import { publicClient } from "./chain.ts";
 import { CONTRACT_ADDRESS, IS_DEPLOYED } from "./config.ts";
 
@@ -52,7 +52,7 @@ async function fetchLogs(): Promise<Activity[]> {
       for (const log of logs) {
         try {
           const decoded = decodeEventLog({
-            abi: EK_ISLER_ABI,
+            abi: TIK_ABI,
             data: log.data,
             topics: log.topics,
           });

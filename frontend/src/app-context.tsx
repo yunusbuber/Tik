@@ -11,10 +11,15 @@ export interface Telemetry {
 
 export interface AppState {
   signer: Signer | null;
+  activeKey: string;
+  selectRole: (key: string) => void;
   demo: Record<string, Signer>;
   wallet: Signer | null;
   balances: Balances | null;
   refreshBalances: () => Promise<void>;
+  prepareAll: () => Promise<void>;
+  setupMsg: string | null;
+  needsSetup: boolean;
   tryPerUsdc: number;
   nameOf: (address: string) => string;
   lastTelemetry: Telemetry | null;

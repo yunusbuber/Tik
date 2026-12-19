@@ -21,7 +21,7 @@ export const EXPLORER_URL = IS_LOCAL ? "" : "https://testnet.monadvision.com";
 
 export const CONTRACT_ADDRESS = (
   viteEnv.VITE_CONTRACT_ADDRESS ||
-  deployments.ekIslerAddress ||
+  deployments.tikAddress ||
   "0x0000000000000000000000000000000000000000"
 ) as Address;
 

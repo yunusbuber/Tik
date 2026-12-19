@@ -103,7 +103,7 @@ export const JOB_ESCROW_ABI = [
   { type: "error", name: "TransferFailed", inputs: [] },
 ] as const;
 
-export const EK_ISLER_ABI = [
+export const TIK_ABI = [
   { type: "function", name: "jobCount", inputs: [], outputs: [{ type: "uint256" }], stateMutability: "view" },
   {
     type: "function",

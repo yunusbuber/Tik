@@ -1,5 +1,5 @@
 import { formatUnits, parseUnits, type Address, type Hex } from "viem";
-import { EK_ISLER_ABI, JOB_ESCROW_ABI, MOCK_USDC_ABI } from "./abi.ts";
+import { TIK_ABI, JOB_ESCROW_ABI, MOCK_USDC_ABI } from "./abi.ts";
 import { publicClient, sendContractTx, type Signer, type TxResult } from "./chain.ts";
 import { codeHexBytes } from "./codes.ts";
 import { CONTRACT_ADDRESS, IS_DEPLOYED, PRESENCE_WINDOW_SECS, USDC_ADDRESS, USDC_DECIMALS } from "./config.ts";
@@ -150,7 +150,7 @@ export async function listJobs(): Promise<Job[]> {
   if (!IS_DEPLOYED) return [];
   const count = (await publicClient.readContract({
     address: CONTRACT_ADDRESS,
-    abi: EK_ISLER_ABI,
+    abi: TIK_ABI,
     functionName: "jobCount",
   })) as bigint;
   const n = Number(count);
@@ -160,7 +160,7 @@ export async function listJobs(): Promise<Job[]> {
     ids.map((id) =>
       publicClient.readContract({
         address: CONTRACT_ADDRESS,
-        abi: EK_ISLER_ABI,
+        abi: TIK_ABI,
         functionName: "getJob",
         args: [id],
       }),
@@ -197,20 +197,20 @@ export async function createJob(
   };
   const tx = await sendContractTx(signer, {
     address: CONTRACT_ADDRESS,
-    abi: EK_ISLER_ABI,
+    abi: TIK_ABI,
     functionName: "createJob",
     args: [terms],
   });
   const count = (await publicClient.readContract({
     address: CONTRACT_ADDRESS,
-    abi: EK_ISLER_ABI,
+    abi: TIK_ABI,
     functionName: "jobCount",
   })) as bigint;
   return { jobId: count, tx };
 }
 
 export const acceptJob = (signer: Signer, jobId: bigint) =>
-  sendContractTx(signer, { address: CONTRACT_ADDRESS, abi: EK_ISLER_ABI, functionName: "acceptJob", args: [jobId] });
+  sendContractTx(signer, { address: CONTRACT_ADDRESS, abi: TIK_ABI, functionName: "acceptJob", args: [jobId] });
 
 export async function depositJob(signer: Signer, job: Job): Promise<TxResult> {
   const allowance = (await publicClient.readContract({
@@ -231,7 +231,7 @@ export async function depositJob(signer: Signer, job: Job): Promise<TxResult> {
 
   return sendContractTx(signer, {
     address: CONTRACT_ADDRESS,
-    abi: EK_ISLER_ABI,
+    abi: TIK_ABI,
     functionName: "deposit",
     args: [job.id],
   });
@@ -240,7 +240,7 @@ export async function depositJob(signer: Signer, job: Job): Promise<TxResult> {
 export const setCodes = (signer: Signer, jobId: bigint, commitments: Hex[]) =>
   sendContractTx(signer, {
     address: CONTRACT_ADDRESS,
-    abi: EK_ISLER_ABI,
+    abi: TIK_ABI,
     functionName: "setCodes",
     args: [jobId, commitments],
   });
@@ -248,7 +248,7 @@ export const setCodes = (signer: Signer, jobId: bigint, commitments: Hex[]) =>
 export const checkIn = (signer: Signer, jobId: bigint, code: string) =>
   sendContractTx(signer, {
     address: CONTRACT_ADDRESS,
-    abi: EK_ISLER_ABI,
+    abi: TIK_ABI,
     functionName: "checkIn",
     args: [jobId, codeHexBytes(code)],
   });
@@ -256,7 +256,7 @@ export const checkIn = (signer: Signer, jobId: bigint, code: string) =>
 export const claimPayment = (signer: Signer, jobId: bigint, secret: string) =>
   sendContractTx(signer, {
     address: CONTRACT_ADDRESS,
-    abi: EK_ISLER_ABI,
+    abi: TIK_ABI,
     functionName: "claim",
     args: [jobId, codeHexBytes(secret)],
   });
@@ -264,7 +264,7 @@ export const claimPayment = (signer: Signer, jobId: bigint, secret: string) =>
 export const confirmPresenceAll = (signer: Signer, jobId: bigint, absent: Address[]) =>
   sendContractTx(signer, {
     address: CONTRACT_ADDRESS,
-    abi: EK_ISLER_ABI,
+    abi: TIK_ABI,
     functionName: "confirmPresenceAll",
     args: [jobId, absent],
   });
@@ -272,7 +272,7 @@ export const confirmPresenceAll = (signer: Signer, jobId: bigint, absent: Addres
 export const submitLocation = (signer: Signer, jobId: bigint, distanceM: number, readingHash: Hex) =>
   sendContractTx(signer, {
     address: CONTRACT_ADDRESS,
-    abi: EK_ISLER_ABI,
+    abi: TIK_ABI,
     functionName: "submitLocation",
     args: [jobId, distanceM, readingHash],
   });
@@ -280,7 +280,7 @@ export const submitLocation = (signer: Signer, jobId: bigint, distanceM: number,
 export const arbiterConfirmArrival = (signer: Signer, jobId: bigint, worker: Address) =>
   sendContractTx(signer, {
     address: CONTRACT_ADDRESS,
-    abi: EK_ISLER_ABI,
+    abi: TIK_ABI,
     functionName: "arbiterConfirmArrival",
     args: [jobId, worker],
   });
@@ -288,7 +288,7 @@ export const arbiterConfirmArrival = (signer: Signer, jobId: bigint, worker: Add
 export const arbiterRelease = (signer: Signer, jobId: bigint, worker: Address) =>
   sendContractTx(signer, {
     address: CONTRACT_ADDRESS,
-    abi: EK_ISLER_ABI,
+    abi: TIK_ABI,
     functionName: "arbiterRelease",
     args: [jobId, worker],
   });
@@ -296,7 +296,7 @@ export const arbiterRelease = (signer: Signer, jobId: bigint, worker: Address) =
 export const completeJob = (signer: Signer, jobId: bigint) =>
   sendContractTx(signer, {
     address: CONTRACT_ADDRESS,
-    abi: EK_ISLER_ABI,
+    abi: TIK_ABI,
     functionName: "completeAndSplit",
     args: [jobId],
   });
@@ -304,7 +304,7 @@ export const completeJob = (signer: Signer, jobId: bigint) =>
 export const releaseJob = (signer: Signer, jobId: bigint) =>
   sendContractTx(signer, {
     address: CONTRACT_ADDRESS,
-    abi: EK_ISLER_ABI,
+    abi: TIK_ABI,
     functionName: "releaseAfterDeadline",
     args: [jobId],
   });
@@ -312,7 +312,7 @@ export const releaseJob = (signer: Signer, jobId: bigint) =>
 export const refundJob = (signer: Signer, jobId: bigint) =>
   sendContractTx(signer, {
     address: CONTRACT_ADDRESS,
-    abi: EK_ISLER_ABI,
+    abi: TIK_ABI,
     functionName: "refund",
     args: [jobId],
   });

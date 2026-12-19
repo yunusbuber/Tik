@@ -40,8 +40,8 @@ export const DEMO_ROLES: DemoRole[] = [
 
 export const roleText = (r: DemoRole) => (getLang() === "en" ? r.en : r.tr);
 
-const LS_KEY = "ekisler.monad.demo.v1";
-const LS_CUSTOM = "ekisler.monad.roles.v1";
+const LS_KEY = "tik.monad.demo.v1";
+const LS_CUSTOM = "tik.monad.roles.v1";
 
 export function loadCustomRoles(): DemoRole[] {
   try {
