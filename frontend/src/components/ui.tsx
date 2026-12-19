@@ -13,57 +13,88 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useId, useRef, useState, type ReactNode } from "react";
 import { explorerTx } from "../lib/config.ts";
 import { L } from "../lib/i18n.ts";
 
 /**
- * Custom TIK brand lockup: bold geometric "TIK" letters sliced diagonally
- * from top-left to bottom-right (\) with a crisp Phantom lavender line.
+ * True sliced TIK wordmark: bold geometric "TIK" letters physically cut
+ * along a top-left → bottom-right diagonal (\) using opposing clipPaths
+ * with a clean negative-space gap and subtle offset.
  */
 export function TikLogo({
   tone = "light",
-  height = 34,
+  height = 36,
 }: {
   tone?: "light" | "dark";
   height?: number;
 }) {
-  const fg = tone === "dark" ? "#FFFDF8" : "#3C315B";
-  const cut = tone === "dark" ? "#1C1C1C" : "#F5F2FF";
-  const slash = "#AB9FF2";
-  const width = Math.round(height * 3.1);
+  const uid = useId().replace(/:/g, "");
+  const topClip = `tik-top-${uid}`;
+  const botClip = `tik-bot-${uid}`;
+  const topFill = tone === "dark" ? "#FFFDF8" : "#3C315B";
+  const botFill = tone === "dark" ? "#AB9FF2" : "#5F49C8";
+  const width = Math.round(height * 2.85);
 
   return (
     <svg
       width={width}
       height={height}
-      viewBox="0 0 124 40"
+      viewBox="0 0 114 40"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-label="TIK"
       className="tik-logo-svg"
     >
-      <text
-        x="62"
-        y="30"
-        textAnchor="middle"
-        fontFamily="Plus Jakarta Sans, Inter, sans-serif"
-        fontWeight="800"
-        fontSize="31"
-        letterSpacing="4"
-        fill={fg}
-      >
-        TIK
-      </text>
-      {/* Cutout creates a razor-clean break through T, I, and K */}
-      <line x1="12" y1="5" x2="112" y2="35" stroke={cut} strokeWidth="6" strokeLinecap="round" />
-      <line x1="12" y1="5" x2="112" y2="35" stroke={slash} strokeWidth="3.2" strokeLinecap="round" />
+      <defs>
+        {/* Diagonal cut from top-left (6,4) to bottom-right (108,35) with clean 3.4px open gap */}
+        <clipPath id={topClip}>
+          <polygon points="0,0 114,0 114,33.5 0,2.5" />
+        </clipPath>
+        <clipPath id={botClip}>
+          <polygon points="0,6 114,37 114,40 0,40" />
+        </clipPath>
+      </defs>
+
+      <g clipPath={`url(#${topClip})`} transform="translate(1.8, -1.1)">
+        <text
+          x="57"
+          y="32"
+          textAnchor="middle"
+          fontFamily="Plus Jakarta Sans, Inter, sans-serif"
+          fontWeight="800"
+          fontSize="35"
+          letterSpacing="5"
+          fill={topFill}
+        >
+          TIK
+        </text>
+      </g>
+
+      <g clipPath={`url(#${botClip})`} transform="translate(-1.8, 1.1)">
+        <text
+          x="57"
+          y="32"
+          textAnchor="middle"
+          fontFamily="Plus Jakarta Sans, Inter, sans-serif"
+          fontWeight="800"
+          fontSize="35"
+          letterSpacing="5"
+          fill={botFill}
+        >
+          TIK
+        </text>
+      </g>
     </svg>
   );
 }
 
-/** Compact rounded-square TIK mark with top-left → bottom-right diagonal slash */
+/** Compact rounded-square TIK mark with the same true physical diagonal slice */
 export function TikMark({ size = 56 }: { size?: number }) {
+  const uid = useId().replace(/:/g, "");
+  const topClip = `tikm-top-${uid}`;
+  const botClip = `tikm-bot-${uid}`;
+
   return (
     <svg
       width={size}
@@ -73,28 +104,45 @@ export function TikMark({ size = 56 }: { size?: number }) {
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      <rect width="64" height="64" rx="18" fill="#AB9FF2" />
-      <text
-        x="32"
-        y="40"
-        textAnchor="middle"
-        fontFamily="Plus Jakarta Sans, Inter, sans-serif"
-        fontWeight="800"
-        fontSize="22"
-        letterSpacing="1.5"
-        fill="#3C315B"
-      >
-        TIK
-      </text>
-      <line x1="9" y1="13" x2="55" y2="51" stroke="#AB9FF2" strokeWidth="5.2" strokeLinecap="round" />
-      <line x1="9" y1="13" x2="55" y2="51" stroke="#FFFDF8" strokeWidth="2.8" strokeLinecap="round" />
+      <defs>
+        <clipPath id={topClip}>
+          <polygon points="0,0 64,0 64,46 0,14" />
+        </clipPath>
+        <clipPath id={botClip}>
+          <polygon points="0,19 64,51 64,64 0,64" />
+        </clipPath>
+      </defs>
+      <rect width="64" height="64" rx="17" fill="#2A2342" />
+      <g clipPath={`url(#${topClip})`} transform="translate(1.4, -1)">
+        <text
+          x="32"
+          y="41"
+          textAnchor="middle"
+          fontFamily="Plus Jakarta Sans, Inter, sans-serif"
+          fontWeight="800"
+          fontSize="24"
+          letterSpacing="2"
+          fill="#FFFDF8"
+        >
+          TIK
+        </text>
+      </g>
+      <g clipPath={`url(#${botClip})`} transform="translate(-1.4, 1)">
+        <text
+          x="32"
+          y="41"
+          textAnchor="middle"
+          fontFamily="Plus Jakarta Sans, Inter, sans-serif"
+          fontWeight="800"
+          fontSize="24"
+          letterSpacing="2"
+          fill="#AB9FF2"
+        >
+          TIK
+        </text>
+      </g>
     </svg>
   );
-}
-
-/** Alias kept compact for footer/small icon uses */
-export function MonadLogo({ size = 24 }: { size?: number; className?: string }) {
-  return <TikMark size={size} />;
 }
 
 export function CopyButton({ text, title, className = "" }: { text: string; title?: string; className?: string }) {
@@ -231,7 +279,7 @@ const ROLE_ICONS: Record<string, LucideIcon> = {
   wallet: Wallet,
 };
 
-export function RoleIcon({ role, size = 16 }: { role: string | undefined; size?: number }) {
+export function RoleIcon({ role, size = 15 }: { role: string | undefined; size?: number }) {
   const I = (role && ROLE_ICONS[role]) || (role ? UserRound : Wallet);
   return <I size={size} strokeWidth={2} aria-hidden="true" />;
 }

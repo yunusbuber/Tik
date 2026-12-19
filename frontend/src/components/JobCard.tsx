@@ -216,15 +216,23 @@ export function JobCard({ job, onChange }: { job: Job; onChange: () => Promise<v
         ))}
       </div>
 
-      {/* Minimal 4-step progress */}
+      {/* Sleek 4-step milestone stepper */}
       {job.status !== JobStatus.Refunded && (
         <div className="progress-row">
-          {STEPS.map((label, i) => (
-            <div key={label} className={`prog-step ${i < currentStep ? "done" : i === currentStep ? "now" : ""}`}>
-              <div className="prog-bar" />
-              <span>{label}</span>
-            </div>
-          ))}
+          {STEPS.map((label, i) => {
+            const state = i < currentStep ? "done" : i === currentStep ? "now" : "";
+            return (
+              <div key={label} className={`prog-step ${state}`}>
+                <div className="prog-node-row">
+                  <span className="prog-node">
+                    {i < currentStep ? <Check size={10} strokeWidth={3.2} /> : <span className="prog-num">{i + 1}</span>}
+                  </span>
+                  <div className="prog-bar" />
+                </div>
+                <span className="prog-lbl">{label}</span>
+              </div>
+            );
+          })}
         </div>
       )}
 

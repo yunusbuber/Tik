@@ -1,4 +1,4 @@
-import { Check, RefreshCw, Sparkles, Wallet, Zap } from "lucide-react";
+import { RefreshCw, Sparkles, Wallet, Zap } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AppCtx, type AppState, type Tab, type Telemetry } from "./app-context.tsx";
 import { CreateJob } from "./components/CreateJob.tsx";
@@ -161,10 +161,10 @@ function AppInner() {
 
   return (
     <AppCtx.Provider value={ctx}>
-      {/* Exact Phantom.com-style floating navbar */}
+      {/* Floating Phantom-style Navbar */}
       <header className="ph-nav-wrap">
         <nav className="ph-nav">
-          <button type="button" className="ph-brand" onClick={() => setTab("jobs")}>
+          <button type="button" className="ph-brand" onClick={() => setTab("jobs")} aria-label="TIK home">
             <TikLogo tone="light" height={34} />
           </button>
 
@@ -199,7 +199,7 @@ function AppInner() {
               {lang === "en" ? "TR" : "EN"}
             </button>
 
-            <span className="ph-speed-pill tabular" title="Monad finality">
+            <span className="ph-speed-pill tabular" title="Monad confirmation latency">
               <Zap size={12} />
               {lastTelemetry ? `${lastTelemetry.latencyMs}ms` : "0.6s"}
             </span>
@@ -218,10 +218,15 @@ function AppInner() {
         </nav>
       </header>
 
-      {/* Single ultra-clean role switcher pill bar */}
+      {/* Single Unified Segmented Role Capsule */}
       <div className="ph-dock-wrap">
-        <div className="ph-dock">
-          <div className="ph-role-group" role="radiogroup" aria-label={L("Aktif rol", "Active role")}>
+        <div className="ph-capsule">
+          <span className="ph-cap-label">
+            <span className="ph-live-dot" aria-hidden="true" />
+            {IS_LOCAL ? "LOCAL" : "MONAD"}
+          </span>
+
+          <div className="ph-cap-roles" role="radiogroup" aria-label={L("Aktif rol", "Active role")}>
             {roles.map((r) => {
               const active = activeKey === r.key;
               return (
@@ -230,52 +235,56 @@ function AppInner() {
                   type="button"
                   role="radio"
                   aria-checked={active}
-                  className={`ph-role-pill ${active ? "active" : ""}`}
+                  className={`ph-seg-btn ${active ? "active" : ""}`}
                   onClick={() => selectRole(r.key)}
                 >
-                  <RoleIcon role={r.key} size={14} />
+                  <RoleIcon role={r.key} size={13} />
                   <span>{roleText(r).label}</span>
-                  {active && <Check size={12} strokeWidth={3} />}
                 </button>
               );
             })}
-            {wallet ? (
-              <button
-                type="button"
-                className={`ph-role-pill ${activeKey === "wallet" ? "active" : ""}`}
-                onClick={() => selectRole("wallet")}
-              >
-                <Wallet size={14} />
-                <span>{shortAddr(wallet.address)}</span>
-              </button>
-            ) : (
-              <AsyncButton
-                className="ph-role-pill connect"
-                onClick={async () => {
-                  try {
-                    const w = await connectEvmWallet();
-                    setWallet(w);
-                    selectRole("wallet");
-                    toast("ok", `${L("Bağlandı", "Connected")}: ${shortAddr(w.address)}`);
-                  } catch (e) {
-                    toast("err", friendlyError(e));
-                  }
-                }}
-              >
-                <Wallet size={14} />
-                <span>MetaMask</span>
-              </AsyncButton>
-            )}
           </div>
 
-          <div className="ph-wallet-chip">
+          <span className="ph-cap-divider" aria-hidden="true" />
+
+          {wallet ? (
+            <button
+              type="button"
+              className={`ph-seg-btn ${activeKey === "wallet" ? "active" : ""}`}
+              onClick={() => selectRole("wallet")}
+            >
+              <Wallet size={13} />
+              <span className="mono">{shortAddr(wallet.address)}</span>
+            </button>
+          ) : (
+            <AsyncButton
+              className="ph-seg-btn wallet"
+              onClick={async () => {
+                try {
+                  const w = await connectEvmWallet();
+                  setWallet(w);
+                  selectRole("wallet");
+                  toast("ok", `${L("Bağlandı", "Connected")}: ${shortAddr(w.address)}`);
+                } catch (e) {
+                  toast("err", friendlyError(e));
+                }
+              }}
+            >
+              <Wallet size={13} />
+              <span>MetaMask</span>
+            </AsyncButton>
+          )}
+
+          <div className="spacer" />
+
+          <div className="ph-cap-meta">
             {setupMsg ? (
               <span className="row" style={{ gap: 6, fontSize: 12 }}>
                 <span className="spinner" /> {setupMsg}
               </span>
             ) : (
               <>
-                <span className="mono small tabular">
+                <span className="mono small tabular muted">
                   {balances ? `${Number(balances.mon).toFixed(2)} ${IS_LOCAL ? "ETH" : "MON"}` : "…"}
                 </span>
                 {signer && <CopyButton text={signer.address} title={shortAddr(signer.address)} />}
@@ -296,9 +305,9 @@ function AppInner() {
 
       <footer className="ph-footer">
         <TikMark size={24} />
-        <span>TIK · Monad</span>
+        <span className="ph-foot-brand">TIK</span>
         <span className="dot">·</span>
-        <span>{L("%0 komisyon · İzole JobEscrow", "0% fee · Isolated JobEscrow")}</span>
+        <span>{L("Monad üzerinde izole JobEscrow · %0 komisyon", "Isolated JobEscrow on Monad · 0% fee")}</span>
         {contractLink && (
           <>
             <span className="dot">·</span>

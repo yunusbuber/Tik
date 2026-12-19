@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Plus, RefreshCw, Sparkles, Zap } from "lucide-react";
+import { ArrowRight, Check, Lock, Plus, RefreshCw, ShieldCheck, Sparkles, Zap } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useApp } from "../app-context.tsx";
 import { IS_DEPLOYED } from "../lib/config.ts";
@@ -45,7 +45,7 @@ export function Jobs() {
           j.stakeholders.some((s) => same(s.account, me)))),
   );
 
-  // Single clearest next step wired straight into Phantom's iconic hero CTA pill
+  // Dynamic single next step wired into the hero pill button
   const latest = jobs?.[0];
   const roleKeyOf = (addr: string) =>
     Object.entries(demo).find(([, s]) => same(s.address, addr))?.[0] ?? null;
@@ -63,8 +63,8 @@ export function Jobs() {
 
   if (needsSetup) {
     heroHint = L(
-      "Adım 1: Tek tıkla demo hesaplarına gas ve 1000 Test USDC yükle.",
-      "Step 1: Fund all demo accounts with gas and 1000 Test USDC in one click.",
+      "Başlamak için tek tıkla demo hesaplarına gas ve 1000 Test USDC yükle.",
+      "One click to fund all demo accounts with gas and 1000 Test USDC.",
     );
     heroCta = L("Demo'yu Hazırla", "Set Up Demo");
     heroAction = prepareAll;
@@ -75,23 +75,23 @@ export function Jobs() {
       const pendingKey = pending ? roleKeyOf(pending.account) : null;
       if (pendingKey && activeKey !== pendingKey) {
         heroHint = L(
-          `${nameOf(pending!.account)} payını onaylamalı — onay olmadan para yatırılamaz.`,
+          `${nameOf(pending!.account)} payını onaylamalı — onay olmadan fonlama kilitlidir.`,
           `${nameOf(pending!.account)} must accept their share before funding unlocks.`,
         );
         heroCta = `${nameOf(pending!.account)} →`;
         heroAction = () => selectRole(pendingKey);
       } else {
         heroHint = L(
-          "Aşağıdaki yeşil 'Payımı Onayla' butonuna tıkla.",
-          "Click the green 'Accept My Share' button on the job card below.",
+          "Aşağıdaki 'Payımı Onayla' butonuna tıkla.",
+          "Click 'Accept My Share' on the job card below.",
         );
-        heroCta = L("İşi Gör", "View Job");
+        heroCta = L("İşe Git", "View Job");
         heroAction = () => document.getElementById("jobs-list")?.scrollIntoView({ behavior: "smooth" });
       }
     } else if (latest.status === JobStatus.Approved) {
       heroHint = L(
         "Tüm paylar onaylandı. İşveren şimdi parayı JobEscrow'a kilitleyebilir.",
-        "All shares accepted. Employer can now lock funds into JobEscrow.",
+        "All shares accepted. Employer can now lock funds in JobEscrow.",
       );
       if (activeKey !== "client") {
         heroCta = L("İşveren'e Geç", "Switch to Employer");
@@ -140,25 +140,14 @@ export function Jobs() {
 
   return (
     <div className="ph-stack-page">
-      {/* Exact Phantom.com Dark Rounded Hero Stage */}
+      {/* Studio-grade Dark Architectural Hero Stage */}
       <section className="ph-hero-stage">
-        {/* Abstract Phantom-style geometric shapes */}
-        <svg className="ph-hero-art" viewBox="0 0 1200 540" fill="none" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          <path
-            d="M-60 410C120 150 280 480 510 340C740 200 880 440 1280 180"
-            stroke="rgba(255,255,255,0.06)"
-            strokeWidth="36"
-            strokeLinecap="round"
-          />
-          <ellipse cx="830" cy="40" rx="88" ry="155" fill="#4A3F73" opacity="0.72" />
-          <circle cx="965" cy="365" r="145" fill="#8A7678" opacity="0.58" />
-          <circle cx="490" cy="495" r="76" fill="#5D5A6B" opacity="0.62" />
-          <circle cx="1185" cy="365" r="68" fill="#177552" opacity="0.78" />
-        </svg>
+        <div className="ph-hero-ambient" aria-hidden="true" />
+        <div className="ph-hero-grid" aria-hidden="true" />
 
         <div className="ph-hero-content">
           <span className="ph-hero-eyebrow">
-            {L("Monad üzerinde anında iş ödemesi", "Monad · 0.6s Finality · 0% Fee")}
+            <Zap size={12} /> {L("Monad üzerinde anında iş ödemesi", "Built on Monad · 0.6s Finality · 0% Fee")}
           </span>
           <h1 className="ph-hero-title">
             {L("Kısa işlerde tık diye,", "Your home for instant,")}
@@ -169,65 +158,105 @@ export function Jobs() {
 
           {heroAsync ? (
             <AsyncButton className="ph-hero-cta" onClick={async () => heroAction()}>
-              <Sparkles size={18} />
+              <Sparkles size={17} />
               <span>{heroCta}</span>
             </AsyncButton>
           ) : (
             <button type="button" className="ph-hero-cta" onClick={heroAction}>
               <span>{heroCta}</span>
-              <ArrowRight size={18} />
+              <ArrowRight size={17} />
             </button>
           )}
         </div>
+
+        <div className="ph-hero-trust">
+          <span>
+            <Lock size={12} /> {L("İzole JobEscrow", "Isolated JobEscrow")}
+          </span>
+          <span className="sep">·</span>
+          <span>
+            <ShieldCheck size={12} /> {L("Çalışan imzalı pay", "Worker-signed shares")}
+          </span>
+          <span className="sep">·</span>
+          <span className="mono">eth_sendRawTransactionSync</span>
+        </div>
       </section>
 
-      {/* Phantom.com 3-Card Solid-Fill Showcase Row (#AB9FF2, #1C1C1C, #E9E8EA) */}
+      {/* Authentic TIK 3-Card Solid-Fill Showcase (#AB9FF2, #1C1C1C, #E9E8EA) */}
       {showShowcase && (
         <section className="ph-bento-3" aria-label={L("Nasıl çalışır", "How it works")}>
-          {/* Card 1: Phantom Periwinkle #AB9FF2 */}
+          {/* Card 1: Periwinkle */}
           <div className="ph-card-solid ph-c-lav">
-            <h3>{L("Payını onayla, güvenle başla.", "Approve your share before funding.")}</h3>
+            <div className="ph-card-head">
+              <span className="ph-step-idx mono">01</span>
+              <h3>{L("Payını onayla, güvenle başla.", "Sign your share before funding.")}</h3>
+            </div>
             <div className="ph-mini-phone">
               <div className="ph-mini-toast">
                 <span className="ph-ok-dot">
-                  <Check size={11} strokeWidth={3} />
+                  <Check size={10} strokeWidth={3} />
                 </span>
-                <span>{L("Pay %30 onaylandı", "30% share signed")}</span>
+                <span>{L("Çevirmen %30 onayladı", "Interpreter signed 30%")}</span>
               </div>
               <div className="ph-mini-amt tabular">
-                <small>$</small>20
+                20.00 <small>USDC</small>
               </div>
-              <div className="ph-mini-sub">{L("JobEscrow · %0 ücret", "JobEscrow · 0% fee")}</div>
+              <div className="ph-mini-split">
+                <i style={{ width: "40%", background: "#AB9FF2" }} />
+                <i style={{ width: "30%", background: "#2DD4A0" }} />
+                <i style={{ width: "30%", background: "#60A5FA" }} />
+              </div>
+              <div className="ph-mini-sub">40% · 30% · 30% · {L("%0 ücret", "0% fee")}</div>
             </div>
           </div>
 
-          {/* Card 2: Phantom Charcoal #1C1C1C */}
+          {/* Card 2: Charcoal */}
           <div className="ph-card-solid ph-c-dark">
-            <h3>{L("Kod 1 ile gel, QR ile anında al.", "Check in with Code 1, claim via QR.")}</h3>
-            <div className="ph-float-stage">
-              <span className="ph-float-pill p1">{L("Kod 1 · 0 USDC", "Code 1")}</span>
-              <div className="ph-center-mark">
+            <div className="ph-card-head">
+              <span className="ph-step-idx mono dark">02</span>
+              <h3>{L("Kod 1 ile gel, QR ile al.", "Check in once, claim via QR.")}</h3>
+            </div>
+            <div className="ph-flow-preview">
+              <div className="ph-code-chip mono">K7M2-QX9F-4B3T</div>
+              <div className="ph-mark-wrap">
                 <TikMark size={64} />
               </div>
-              <span className="ph-float-pill p2">
-                <Zap size={12} /> {L("QR Ödeme", "QR Pay")}
-              </span>
-              <span className="ph-float-pill p3">Monad 0.6s</span>
+              <div className="ph-qr-chip">
+                <Zap size={12} /> {L("Gün Sonu QR · 0.6s", "End-of-Day QR · 0.6s")}
+              </div>
             </div>
           </div>
 
-          {/* Card 3: Phantom Warm Stone #E9E8EA */}
+          {/* Card 3: Warm Stone */}
           <div className="ph-card-solid ph-c-stone">
-            <h3>{L("İş bitince tek tıkla hesabında.", "Paid out in one atomic click.")}</h3>
-            <div className="ph-payout-art">
-              <span className="ph-ticket t-yes">yes</span>
-              <span className="ph-ticket t-check">
-                <Check size={15} strokeWidth={3} />
-              </span>
-              <div className="ph-big-num tabular">
-                <small>$</small>20
+            <div className="ph-card-head">
+              <span className="ph-step-idx mono stone">03</span>
+              <h3>{L("İş bitince tek tıkla hesabında.", "Settled in one atomic tx.")}</h3>
+            </div>
+            <div className="ph-receipt-card">
+              <div className="ph-receipt-top">
+                <span className="mono small muted">{L("ÖDEME MAKBUZU", "PAYOUT RECEIPT")}</span>
+                <span className="ph-receipt-badge">
+                  <Check size={11} strokeWidth={3} /> {L("Ödendi", "Paid")}
+                </span>
               </div>
-              <span className="ph-paid-caption">{L("Anında Ödendi", "Payout Claimed")}</span>
+              <div className="ph-receipt-amt tabular">
+                <small>$</small>20.00
+              </div>
+              <div className="ph-receipt-rows">
+                <div>
+                  <span>{L("İhaleci", "Lead")}</span>
+                  <b className="tabular">8.00 USDC</b>
+                </div>
+                <div>
+                  <span>{L("Çalışanlar", "Crew")}</span>
+                  <b className="tabular">12.00 USDC</b>
+                </div>
+                <div>
+                  <span>{L("Komisyon", "Fee")}</span>
+                  <b style={{ color: "#059669" }}>0.00 USDC</b>
+                </div>
+              </div>
             </div>
           </div>
         </section>
