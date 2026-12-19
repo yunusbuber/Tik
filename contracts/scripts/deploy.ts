@@ -17,7 +17,9 @@ async function main() {
   console.log(`Deployer: ${deployer.account.address}`);
   console.log(`Fee Recipient (5%): ${feeRecipient}`);
 
-  const tik = await hre.viem.deployContract("Tik", [feeRecipient]);
+  // Monad charges the gas limit (not gas used) and some RPCs reject auto-estimation,
+  // so pin an explicit limit on testnet (~3.85M used + margin).
+  const tik = await hre.viem.deployContract("Tik", [feeRecipient], chainId === 10143 ? { gas: 4_300_000n } : {});
   console.log(`Tik deployed at:  ${tik.address}`);
 
   const deployment = {
